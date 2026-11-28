@@ -1446,9 +1446,8 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   helper `canopen_pdo_test` in `tests/test_build_components/common/canopen_pdo/` (a directory under
   `tests/components/canopen/` is taken for a platform domain by `script/build_helpers.py`; `ESP_LOG*` not allowed in
   headers), in `common.yaml`, so no extra builds; esp32-idf now shows CANopenNode's two known `-Wtype-limits` warnings.
-  Still to answer on the PR (draft ready): esphbot 3, both tables or none on load (kept, warned), saved mappings vs a
-  changed OD (logged by (2)
-  now). Don't use the venv's clang-format (13, mangles `enum class X : uint8_t {`): `pre-commit run clang-format`
+  All answered in #issuecomment-7246814271: the fixes, and declines for esphbot 3, both tables or none on load,
+  saved mappings vs a changed OD (logged by (2) now) and runtime remap / timer tests. Don't use the venv's clang-format (13, mangles `enum class X : uint8_t {`): `pre-commit run clang-format`
   (v23).
 - **Developer docs (2026-11-28, pushed to #382):** `~/repos/developers.esphome.io` `canopen-hub` `11fc4f5` (written on
   `canopen-hub-pdo`, fast-forwarded), one commit on `c7be218` (bdraco's head of #382; the local `canopen-hub` was stale at
