@@ -1333,8 +1333,7 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `EsphomeError` for a `heartbeat_timeout` outside 1 to 65535 ms, the fake profile validates with
   `cv.positive_time_period_milliseconds`, tests `profile_timeout_too_long.yaml` / `profile_timeout_zero.yaml`; 52
   Python tests on the cut), answered in #issuecomment-7241880835, description updated. PR 6 rebased onto the new cut (see "PR 6 as cut"). developers.esphome.io#382:
-  `589e333` (`register_node()` range check, `write_od()` / `read_od()` refuse an invalid OD; markdownlint clean; its
-  subject lacks the `[canopen]` prefix of the earlier commits: a force-push to fix it was blocked, left as is).
+  `608eaad` (`register_node()` range check, `write_od()` / `read_od()` refuse an invalid OD; markdownlint clean).
 - **Next:** the reviews of #23440 (fixes on `canopen-full` first, then cherry-picked onto the cut, as for PR 4) and of
   developers.esphome.io#382 (API changes in later PRs go to that page too). esphome.io docs: none for now (no YAML
   options; at most `write_od()` / `read_od()` under "Lambdas", not decided).
