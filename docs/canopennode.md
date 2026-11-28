@@ -1329,8 +1329,10 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `ForwardsOnARunningHub` in `canopen_node_test.cpp`. Answered in #issuecomment-7241763016; PR description updated
   (test counts, `write_od()` / `read_od()` refuse an invalid OD). Cut: 163 C++ + 50 Python tests; clang-tidy (esp32)
   clean on `od.cpp`, `od_handler.cpp`, `sdo_client.cpp` on `canopen-full`; no builds since. Open: esphbot's
-  non-blocking `register_node()` without a `heartbeat_timeout` range check for callers that skip `UINT16_MS`
-  (unanswered); PR 6 (`6a16a99fcc`) to rebase onto the new cut; check developers.esphome.io#382 for the invalid-OD
+  non-blocking `register_node()` range check: fixed (`canopen-full` `ce92f84bb1`, cut `28a0eac028`, pushed;
+  `EsphomeError` for a `heartbeat_timeout` outside 1 to 65535 ms, the fake profile validates with
+  `cv.positive_time_period_milliseconds`, tests `profile_timeout_too_long.yaml` / `profile_timeout_zero.yaml`; 52
+  Python tests on the cut), answered in #issuecomment-7241880835, description updated. PR 6 (`6a16a99fcc`) to rebase onto the new cut; check developers.esphome.io#382 for the invalid-OD
   behaviour.
 - **Next:** the reviews of #23440 (fixes on `canopen-full` first, then cherry-picked onto the cut, as for PR 4) and of
   developers.esphome.io#382 (API changes in later PRs go to that page too). esphome.io docs: none for now (no YAML
