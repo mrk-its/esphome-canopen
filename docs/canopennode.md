@@ -1389,6 +1389,14 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   optional in `enable_pdo()` (no user without it yet). 168 C++ + 52 Python tests, builds esp8266-ard / esp32-idf /
   rp2040-ard (no canopen warnings), clang-tidy on the changed files. Opened as esphome/esphome#23460 (2026-11-28), switched to draft the same day.
   Open: the PDO section of the developer docs (developers.esphome.io#382's page).
+- **Storage optional (2026-11-28):** `enable_pdo(storage=False)`; `storage=True` adds `USE_CANOPEN_PDO_STORAGE` and
+  `-DCO_CONFIG_STORAGE=0x01` (the port header defaults it to 0, so CO_storage isn't compiled otherwise);
+  `pdo_storage.cpp`, the storage members, their includes (`preferences.h`, `CO_storage.h`) and the two `setup()` calls
+  under that define. Nothing uses 0x1010 / 0x1011 (can2mqtt, canopen_entities), so `canopen_entities` keeps plain
+  `enable_pdo()`. Tests: the fake profile's `pdo_storage:` option, `test_pdo_storage_only_when_asked` (profile.yaml /
+  profile_pdo_storage.yaml), the unit tests with `storage=True`. `canopen-full` `2127e42487`, cut `bd3f70d42c` (a
+  second commit, conflicts with PR 7-8 lines resolved), both pushed; description updated. 168 C++ + 54 Python tests on
+  the cut; `test/esp8266_mapper.yaml` here (upstream venv) builds PDOs without storage.
 
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):
