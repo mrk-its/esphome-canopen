@@ -1425,8 +1425,33 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   false without TPDOs (test `RequestWithoutTpdos`), its comment says true = request flag set; the storage comment says
   a renamed hub id starts from the default PDO parameters. 173 C++ + 55 Python tests on the cut. esphbot reviews by
   itself after pushes; `@esphbot review` (only bdraco used it so far) asks sooner.
-- **Developer docs, to write:** a PDO section on the hub's page (branch stacked on `canopen-hub`, not in #382, which
-  covers PR 5): `enable_pdo(storage=)`, `configure_tpdo()` / `configure_rpdo()` before setup (they fix which PDOs
+- **Third round (2026-11-28 evening): Copilot's thread 4728703855, esphbot's "silent failure" list (in its approving
+  summary), Copilot's 8 "previously missed" items (in the 20:34 review body, not threads).** Fixed as one commit
+  (`canopen-full` `2fef714c8c`, cut `0adc1eb8fe`, pushed): (1) the flush (`CO_CANmodule_process()`) frees a buffer after
+  its send only if it is still queued: a log handler inside the send leaving OPERATIONAL discarded the TPDO, the count
+  went one too low and the next queued frame (the heartbeat for the new state) was stuck for good, nothing sent after
+  it (test `TpdoDroppedDuringItsFlush`, fails without the fix: the heartbeats are missing; the count itself hid it by
+  wrapping back to 0 on the next queued frame); (2) `log_invalid_pdos_()` after `CO_CANopenInitPDO()`: an enabled PDO
+  CANopenNode left invalid is logged with the entries at fault (mirrors `PDOconfigMap()`: missing, no
+  `OD_TPDO`/`OD_RPDO`, longer than the entry; `MappingNotMatchingTheOd`); (3) `configure_*pdo()` again resets
+  `PdoParams` (old entries past `map_count` disabled the PDO: CANopenNode checks all 8 slots;
+  `ReconfiguredMappingReplacesTheOld`); (4) `request_tpdo(n)` returns bool. Found while testing: our own EMCY goes out
+  only from the second `loop()` (`CO_EM_process()` needs PRE_OPERATIONAL / OPERATIONAL, checked before the first pass
+  leaves INITIALIZING); `TpdoAndRpdo`'s "no EMCY" check after one loop proved nothing (now after two). 196 C++ tests on
+  `canopen-full`, 176 + 55 Python on the cut, clang-tidy esp32-idf (with the test) and esp8266 clean, ci-custom lint
+  (braces around a lone log call), `test/esp8266_mapper.yaml` here builds. Not done (to answer): esphbot 2 (null
+  `global_preferences`), 3 (stored parameters failing PDO init: a bad mapping isn't an init error), Copilot's coverage
+  items (runtime remap / timer tests, fresh `HostPreferences` per boot in `storage_test`, embedded builds with
+  `enable_pdo(storage=True)`), both tables or none on load (kept, warned), saved mappings vs a changed OD (logged by (2)
+  now). Don't use the venv's clang-format (13, mangles `enum class X : uint8_t {`): `pre-commit run clang-format`
+  (v23).
+- **Developer docs (2026-11-28, pushed to #382):** `~/repos/developers.esphome.io` `canopen-hub` `11fc4f5` (written on
+  `canopen-hub-pdo`, fast-forwarded), one commit on `c7be218` (bdraco's head of #382; the local `canopen-hub` was stale at
+  `e2f3eff`, now reset to it). A "PDOs" section at the end, `enable_pdo()` in the Python list, PDOs in "Setup order"
+  and in the handler access list. Follows bdraco's fixes: the example checks `configure_*pdo()` / `request_tpdo()`
+  and logs, has its includes and log tag. Checked in CANopenNode: PDOs call a handler once per entry (offset 0, the
+  entry's size, RPDO zero-padded), ignore its result and `PARTIAL`, skip the SDO attribute check: documented. lint:md,
+  format:check, build pass. Planned content: `enable_pdo(storage=)`, `configure_tpdo()` / `configure_rpdo()` before setup (they fix which PDOs
   exist), `request_tpdo()`, `OD_TPDO` / `OD_RPDO`, and runtime reconfiguration: SDO writes apply at once
   (`CO_CONFIG_FLAG_OD_DYNAMIC`, CiA 301 sequence: COB-ID bit 31, sub 0 = 0, entries, sub 0, enable; CANopenNode
   refuses other orders); no reboot; NMT pre-operational optional but the usual way to change several PDOs coherently
