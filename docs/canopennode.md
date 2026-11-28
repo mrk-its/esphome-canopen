@@ -1396,7 +1396,15 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `enable_pdo()`. Tests: the fake profile's `pdo_storage:` option, `test_pdo_storage_only_when_asked` (profile.yaml /
   profile_pdo_storage.yaml), the unit tests with `storage=True`. `canopen-full` `2127e42487`, cut `bd3f70d42c` (a
   second commit, conflicts with PR 7-8 lines resolved), both pushed; description updated. 168 C++ + 54 Python tests on
-  the cut; `test/esp8266_mapper.yaml` here (upstream venv) builds PDOs without storage.
+  the cut; `test/esp8266_mapper.yaml` here (upstream venv) builds PDOs without storage. PR marked ready for review
+  again (head `bd3f70d42c`).
+- **Developer docs, to write:** a PDO section on the hub's page (branch stacked on `canopen-hub`, not in #382, which
+  covers PR 5): `enable_pdo(storage=)`, `configure_tpdo()` / `configure_rpdo()` before setup (they fix which PDOs
+  exist), `request_tpdo()`, `OD_TPDO` / `OD_RPDO`, and runtime reconfiguration: SDO writes apply at once
+  (`CO_CONFIG_FLAG_OD_DYNAMIC`, CiA 301 sequence: COB-ID bit 31, sub 0 = 0, entries, sub 0, enable; CANopenNode
+  refuses other orders); no reboot; NMT pre-operational optional but the usual way to change several PDOs coherently
+  (no PDOs run there; TPDOs sent once on start); persistence only with `storage=True` ("save" 0x1010, "load" 0x1011
+  applies after a reset); no SYNC types, whole-byte mappings only.
 
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):
