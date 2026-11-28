@@ -1439,10 +1439,15 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   only from the second `loop()` (`CO_EM_process()` needs PRE_OPERATIONAL / OPERATIONAL, checked before the first pass
   leaves INITIALIZING); `TpdoAndRpdo`'s "no EMCY" check after one loop proved nothing (now after two). 196 C++ tests on
   `canopen-full`, 176 + 55 Python on the cut, clang-tidy esp32-idf (with the test) and esp8266 clean, ci-custom lint
-  (braces around a lone log call), `test/esp8266_mapper.yaml` here builds. Not done (to answer): esphbot 2 (null
-  `global_preferences`), 3 (stored parameters failing PDO init: a bad mapping isn't an init error), Copilot's coverage
-  items (runtime remap / timer tests, fresh `HostPreferences` per boot in `storage_test`, embedded builds with
-  `enable_pdo(storage=True)`), both tables or none on load (kept, warned), saved mappings vs a changed OD (logged by (2)
+  (braces around a lone log call), `test/esp8266_mapper.yaml` here builds. Then (`canopen-full` `47c50f7129`, cut
+  `6226b01bbb`): a warning when PDOs exist but `global_preferences` is null (esphbot 2); `storage_test` reboots get their
+  own `HostPreferences` (the static one read the file once, so a missing `sync()` went unnoticed; now both storage tests
+  fail without the last `sync()`). Then (`canopen-full` `de4d382998`, cut `bb077c999d`): the build fixtures build PDOs:
+  helper `canopen_pdo_test` in `tests/test_build_components/common/canopen_pdo/` (a directory under
+  `tests/components/canopen/` is taken for a platform domain by `script/build_helpers.py`; `ESP_LOG*` not allowed in
+  headers), in `common.yaml`, so no extra builds; esp32-idf now shows CANopenNode's two known `-Wtype-limits` warnings.
+  Still to answer on the PR (draft ready): esphbot 3, both tables or none on load (kept, warned), saved mappings vs a
+  changed OD (logged by (2)
   now). Don't use the venv's clang-format (13, mangles `enum class X : uint8_t {`): `pre-commit run clang-format`
   (v23).
 - **Developer docs (2026-11-28, pushed to #382):** `~/repos/developers.esphome.io` `canopen-hub` `11fc4f5` (written on
