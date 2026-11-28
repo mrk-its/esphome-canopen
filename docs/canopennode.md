@@ -1447,7 +1447,11 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `tests/components/canopen/` is taken for a platform domain by `script/build_helpers.py`; `ESP_LOG*` not allowed in
   headers), in `common.yaml`, so no extra builds; esp32-idf now shows CANopenNode's two known `-Wtype-limits` warnings.
   All answered in #issuecomment-7246814271: the fixes, and declines for esphbot 3, both tables or none on load,
-  saved mappings vs a changed OD (logged by (2) now) and runtime remap / timer tests. Don't use the venv's clang-format (13, mangles `enum class X : uint8_t {`): `pre-commit run clang-format`
+  saved mappings vs a changed OD (logged by (2) now) and runtime remap / timer tests. Copilot then (thread
+  4729153957): with the helper in `common.yaml` no target built the default or PDOs without storage; split
+  (`canopen-full` `5387acc2e1`, cut `0cbc8973f2`): helper option `storage:`, packages `pdo.yaml` / `pdo_no_storage.yaml`
+  next to it, esp32-idf PDOs + storage, esp8266-ard PDOs only, rp2040-ard none (checked in each build's `defines.h`;
+  `--base-only` builds just `test.*`, the OTA fixtures share the build dir). Answered and resolved. Don't use the venv's clang-format (13, mangles `enum class X : uint8_t {`): `pre-commit run clang-format`
   (v23).
 - **Developer docs (2026-11-28, pushed to #382):** `~/repos/developers.esphome.io` `canopen-hub` `11fc4f5` (written on
   `canopen-hub-pdo`, fast-forwarded), one commit on `c7be218` (bdraco's head of #382; the local `canopen-hub` was stale at
