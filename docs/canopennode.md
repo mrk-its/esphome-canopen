@@ -1411,10 +1411,14 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   pending TPDO's payload replaced (latest value wins), the platform storage budget (no portable check; opt-in; SDO
   abort on failure); the dev docs will cover handler and size notes. 11 threads answered and resolved, esphbot answered
   in #issuecomment-7245089646, description updated.
-  **Open:** Copilot thread 4728553792 (valid, not answered): CANopenNode adds the node id to a COB-ID equal to the bare
-  predefined base of TPDO / RPDO 0-3 (`0x280`, `0x380`, `0x480`, `0x200`-`0x500` still allowed), so a full ID can
-  change; fix: `-DCO_TPDO_DEFAULT_CANID_COUNT=0` / `-DCO_RPDO_DEFAULT_CANID_COUNT=0` in `enable_pdo()` (`CANopen.c`
-  `CO_CANopenInitPDO()`), plus a test.
+  Copilot thread 4728553792 (CANopenNode added the node id to a COB-ID equal to the bare predefined base of TPDO /
+  RPDO 0-3): fixed (`canopen-full` `5ad4a5754a`, cut `94a5a83471`, pushed): `enable_pdo()` adds
+  `-DCO_RPDO_DEFAULT_CANID_COUNT=0` / `-DCO_TPDO_DEFAULT_CANID_COUNT=0` (also in `defines.h`), so `preDefinedCanId` is
+  0 and the init / SDO read / SDO write substitutions in `CO_PDO.c` never match. Test `CobIdsAsConfigured`. The flags
+  reach `CANopen.c` on ESP8266 (PlatformIO), Zephyr (nucleo biuro) and ESP-IDF (dimmer4, compile only), checked in
+  `compile_commands.json`. ESP-IDF (`-Wextra`) shows two `-Wtype-limits` warnings in CANopenNode
+  (`if (i < CO_xPDO_DEFAULT_CANID_COUNT)` = `i < 0U`): kept (user's choice), noted in the thread reply; the fix would
+  be a `#if CO_xPDO_DEFAULT_CANID_COUNT > 0` guard in CANopenNode (upstream not fixed as of 2026-11-28).
 - **Developer docs, to write:** a PDO section on the hub's page (branch stacked on `canopen-hub`, not in #382, which
   covers PR 5): `enable_pdo(storage=)`, `configure_tpdo()` / `configure_rpdo()` before setup (they fix which PDOs
   exist), `request_tpdo()`, `OD_TPDO` / `OD_RPDO`, and runtime reconfiguration: SDO writes apply at once
