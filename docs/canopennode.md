@@ -1313,6 +1313,25 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   without `heartbeat_timeout` (#issuecomment-7239057271). Developer docs: developers.esphome.io#382 `5bfa614`. Before
   that, the lost frames warning fix `b62775e08d` (from esphbot's review of esphome.io#8285). 161 C++ + 50 Python tests,
   clang-tidy esp32-idf-tidy, builds esp8266-ard / esp32-idf / rp2040-ard pass. PR 6 rebased onto it (`6a16a99fcc`).
+- **bdraco's commits (2026-11-28, on the cut):** `39769d9cf4` (shared OD lookup / node monitoring code, hex node ids
+  in errors, table-driven invalid configs), `22aa75c241` (`attach_handlers_()` linked only when a component calls
+  `set_object()`, via `Pending::attach`), `98bacdcf75` (the handler copy moved into it); hardware tests PASS on
+  ESP32-C3 / ESP8266 / RP2350, a plain node 12 B under dev on ESP32-C3. Ported to `canopen-full` (`f42d265331`,
+  `e015a3eeea`, `1a7b2de86f`; one test conflict), pushed, hub synced here (`befc6e1`).
+- **Copilot's third review (2026-11-28, on `22aa75c241`):** the inline thread (compiled profile builds with and without
+  the optional features) declined by bdraco. The three "previously missed" issues in its summary fixed (on
+  `canopen-full` `0bfd9101ae`, `dcb9d87bd2`, `d76d2cd1ba`; cut `96adacf61a`, `c325e79bdb`, `b08ea59aab`, pushed; hub
+  synced here `c3604c8`): (1) a failed `finalize()` sets `ObjectDictionary::invalid_`, `get_sub_()` then returns
+  `DEVICE_STATE` for every entry (also the failed-hub caveat of bdraco's hardware test and esphbot's non-blocking
+  point; guard in the OD, not `is_failed()`, so `get_od().read()` is covered and a later setup failure keeps a valid
+  OD); (2) `drain_upload_()` returns before copying when `sdo_cancel_pending_` is set (an own-OD handler cancelling its
+  request inside `CO_SDOclientUpload()`; test `OwnIdReadCancelledByItsHandler` failed before the fix); (3)
+  `ForwardsOnARunningHub` in `canopen_node_test.cpp`. Answered in #issuecomment-7241763016; PR description updated
+  (test counts, `write_od()` / `read_od()` refuse an invalid OD). Cut: 163 C++ + 50 Python tests; clang-tidy (esp32)
+  clean on `od.cpp`, `od_handler.cpp`, `sdo_client.cpp` on `canopen-full`; no builds since. Open: esphbot's
+  non-blocking `register_node()` without a `heartbeat_timeout` range check for callers that skip `UINT16_MS`
+  (unanswered); PR 6 (`6a16a99fcc`) to rebase onto the new cut; check developers.esphome.io#382 for the invalid-OD
+  behaviour.
 - **Next:** the reviews of #23440 (fixes on `canopen-full` first, then cherry-picked onto the cut, as for PR 4) and of
   developers.esphome.io#382 (API changes in later PRs go to that page too). esphome.io docs: none for now (no YAML
   options; at most `write_od()` / `read_od()` under "Lambdas", not decided).
