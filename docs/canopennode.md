@@ -42,7 +42,14 @@ Where to continue (2026-11-28):
   `config/node.yaml` deleted: `canopen-full` uses `no_ota.yaml`), dev's for the rest, `esphome/core/defines.h` merged
   by hand (dev's lines plus PRs 5-8's `CO_CONFIG_SDO_SRV*` / `CRC16` / `PDO` / `STORAGE`, `USE_CANOPEN_PDO`,
   `CANOPEN_SDO_BLOCK_SIZE`); 181 C++ + 54 Python tests pass. `git diff upstream/dev canopen-full` is exactly PRs 5-8.
-  PR 5 rebased onto dev and opened: esphome/esphome#23440 ("PR 5 as cut").
+  PR 5 rebased onto dev and opened: esphome/esphome#23440 ("PR 5 as cut"). PR 5 is **merged upstream** (2026-11-28
+  18:28, squash `6af9264c3e`; canopen tree identical to the cut head `29efc8a475`, only dev's GPS defines differ in
+  `defines.h`). `canopen-full` rebuilt on it as `3cfc018dd5` "[canopen] PRs 6-8 on top of PR 5 (to be split)" (the
+  history before is `canopen-full-backup5` = `f9ef3751b9`, pushed): `canopen-full`'s files for the 45 canopen paths
+  (PR 3's `config/node.yaml` deleted again, renamed to `no_ota.yaml`), dev's for the rest, `defines.h` by a 3-way
+  apply (dev's lines plus PRs 6-8's `CO_CONFIG_SDO_SRV*` / `CRC16` / `PDO` / `STORAGE`, `USE_CANOPEN_PDO`,
+  `CANOPEN_SDO_BLOCK_SIZE`); 188 C++ + 58 Python tests pass. PR 6 rebased onto the squash (`00cab98b8a`, clean;
+  168 C++ + 52 Python tests). Hub synced here.
   PR 6 (own PDOs + store / restore) cut on `canopen-pr6-pdo-storage`, stacked on PR 5, pushed, not opened yet
   ("PR 6 as cut").
 - **Mapper:** open points at the end of "Hub for the entity mapper"; sizes vs the old component in "Size comparison".
@@ -1355,10 +1362,10 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   options; at most `write_od()` / `read_od()` under "Lambdas", not decided).
 
 #### PR 6 as cut (2026-11-28, not opened yet)
-- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `2907351f6d`, one commit "[canopen] Add own PDOs
+- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `00cab98b8a`, one commit "[canopen] Add own PDOs
   (configure_tpdo() / configure_rpdo(), request_tpdo()) and store / restore of their parameters (0x1010 / 0x1011)") on
-  the PR 5 cut `29efc8a475` (2026-11-28, comment conflicts resolved as on `canopen-full` without PR 7-8, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
-  Python tests; earlier `806f86efee` on `06d30afe92`, `b44fa0f636` on `c5a83d97e8`, `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
+  `upstream/dev` `6af9264c3e` (PR 5's squash, 2026-11-28, clean rebase; before that on the PR 5 cut `29efc8a475`, comment conflicts resolved as on `canopen-full` without PR 7-8, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
+  Python tests; earlier `2907351f6d` on `29efc8a475`, `806f86efee` on `06d30afe92`, `b44fa0f636` on `c5a83d97e8`, `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
 - **Content:** `pdo.cpp`, `pdo_storage.cpp`, `enable_pdo()`, `OD_TPDO` / `OD_RPDO`, `PdoMapping`, the PDO / storage
   hooks in `canopen.cpp`, the PDO API and members in `canopen.h`, "PDOs" in `require_node_id()`'s docstring and the
   `OdObject` comment; `defines.h` `USE_CANOPEN_PDO`, `CO_CONFIG_PDO`, `CO_CONFIG_STORAGE`. Tests: `pdo_test`,
