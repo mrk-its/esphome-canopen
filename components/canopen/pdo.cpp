@@ -11,18 +11,16 @@ ESPHOME_LOG_TAG(TAG, "canopen");
 
 bool CANopenComponent::configure_tpdo(uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
                                       uint16_t event_timer_ms, uint16_t inhibit_time_100us, uint8_t transmission_type) {
-  return this->configure_pdo_(this->tpdos_, LOG_STR("TPDO"), n, cob_id, mappings, event_timer_ms, inhibit_time_100us,
-                              transmission_type);
+  return this->configure_pdo_(true, n, cob_id, mappings, event_timer_ms, inhibit_time_100us, transmission_type);
 }
 
 bool CANopenComponent::configure_rpdo(uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
                                       uint16_t event_timer_ms, uint8_t transmission_type) {
-  return this->configure_pdo_(this->rpdos_, LOG_STR("RPDO"), n, cob_id, mappings, event_timer_ms, 0, transmission_type);
+  return this->configure_pdo_(false, n, cob_id, mappings, event_timer_ms, 0, transmission_type);
 }
 
-bool CANopenComponent::configure_pdo_(std::vector<PdoParams> &pdos, const LogString *kind, uint8_t n, uint32_t cob_id,
-                                      std::initializer_list<PdoMapping> mappings, uint16_t event_timer_ms,
-                                      uint16_t inhibit_time_100us, uint8_t transmission_type) {
+bool CANopenComponent::configure_pdo_(bool tpdo, uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
+                                      uint16_t event_timer_ms, uint16_t inhibit_time_100us, uint8_t transmission_type) {
   unsigned bits = 0;
   bool aligned = true;
   for (const auto &m : mappings) {
@@ -31,9 +29,13 @@ bool CANopenComponent::configure_pdo_(std::vector<PdoParams> &pdos, const LogStr
     aligned = aligned && m.bits > 0 && (m.bits % 8) == 0;
   }
   if (this->od_.finalized() || n >= MAX_PDO || mappings.size() > 8 || bits > 64 || !aligned || (cob_id & 0x7FF) == 0) {
-    ESP_LOGE(TAG, "%s %u: invalid configuration (or after setup), ignored", LOG_STR_ARG(kind), n);
+    ESP_LOGE(TAG, "%s %u: invalid configuration (or after setup), ignored",
+             LOG_STR_ARG(tpdo ? LOG_STR("TPDO") : LOG_STR("RPDO")), n);
     return false;
   }
+  if (!this->pdo_pending_)
+    this->pdo_pending_ = std::make_unique<PdoPending>();
+  std::vector<PdoParams> &pdos = tpdo ? this->pdo_pending_->tpdos : this->pdo_pending_->rpdos;
   if (pdos.size() <= n)
     pdos.resize(n + 1);
   PdoParams &p = pdos[n];
@@ -47,6 +49,20 @@ bool CANopenComponent::configure_pdo_(std::vector<PdoParams> &pdos, const LogStr
   for (const auto &m : mappings)
     p.map[i++] = (uint32_t(m.index) << 16) | (uint32_t(m.sub) << 8) | m.bits;
   return true;
+}
+
+template<typename T> static void copy_exact(FixedVector<T> &to, const std::vector<T> &from) {
+  to.init(from.size());
+  for (const T &item : from)
+    to.push_back(item);
+}
+
+void CANopenComponent::finalize_pdos_() {
+  if (!this->pdo_pending_)
+    return;
+  copy_exact(this->rpdos_, this->pdo_pending_->rpdos);
+  copy_exact(this->tpdos_, this->pdo_pending_->tpdos);
+  this->pdo_pending_.reset();
 }
 
 void CANopenComponent::add_pdo_map_(uint16_t index, PdoParams &p) {

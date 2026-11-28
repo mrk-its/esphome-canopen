@@ -1361,11 +1361,11 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   developers.esphome.io#382 (API changes in later PRs go to that page too). esphome.io docs: none for now (no YAML
   options; at most `write_od()` / `read_od()` under "Lambdas", not decided).
 
-#### PR 6 as cut (2026-11-28, not opened yet)
-- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `00cab98b8a`, one commit "[canopen] Add own PDOs
+#### PR 6 as cut (2026-11-28, esphome/esphome#23460)
+- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `ca59452e53`, one commit "[canopen] Add own PDOs
   (configure_tpdo() / configure_rpdo(), request_tpdo()) and store / restore of their parameters (0x1010 / 0x1011)") on
   `upstream/dev` `6af9264c3e` (PR 5's squash, 2026-11-28, clean rebase; before that on the PR 5 cut `29efc8a475`, comment conflicts resolved as on `canopen-full` without PR 7-8, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
-  Python tests; earlier `2907351f6d` on `29efc8a475`, `806f86efee` on `06d30afe92`, `b44fa0f636` on `c5a83d97e8`, `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
+  Python tests; earlier `00cab98b8a` (before the allocation review below), `2907351f6d` on `29efc8a475`, `806f86efee` on `06d30afe92`, `b44fa0f636` on `c5a83d97e8`, `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
 - **Content:** `pdo.cpp`, `pdo_storage.cpp`, `enable_pdo()`, `OD_TPDO` / `OD_RPDO`, `PdoMapping`, the PDO / storage
   hooks in `canopen.cpp`, the PDO API and members in `canopen.h`, "PDOs" in `require_node_id()`'s docstring and the
   `OdObject` comment; `defines.h` `USE_CANOPEN_PDO`, `CO_CONFIG_PDO`, `CO_CONFIG_STORAGE`. Tests: `pdo_test`,
@@ -1375,6 +1375,20 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
 - **Checks:** 163 C++ + 48 Python tests; builds esp8266-ard / esp32-idf / rp2040-ard; clang-tidy esp32-idf-tidy on the
   component clean. vs `canopen-full` only PR 7-8 parts differ; three fixes found while cutting (class comment file
   list, `read_od()` in the `OdObject` comment, unused `automation.h` include) went to `canopen-full` `e49eef4a1c`.
+
+- **Review against bdraco's earlier fixes, before opening (2026-11-28):** his PR 1-5 commits and comments (no growing
+  vectors: "they will over allocate", `shrink_to_fit()` does nothing on ESP32; exact-size arrays at finalize,
+  `cg.slot_list()`, caller-owned lists; compile / link only what is used; members ordered by size; `LOG_STR` /
+  `PROGMEM_STRING_TABLE`). Fixed (`canopen-full` `98cc89a1c1`, folded into the cut's one commit `ca59452e53`): the PDO
+  tables were vectors grown by `resize(n + 1)` per `configure_*pdo()` -> collected in `PdoPending` until `setup()`,
+  then exact-size `FixedVector`s (`finalize_pdos_()`, as the OD; option B: no API change); `load_pdos_()` copied both
+  tables -> loads in place (the key covers the sizes; ESP32 NVS / ESP8266 check length / checksum before copying; a
+  TPDO table failing after the RPDOs mixes the two, warned); `PdoParams` reordered, 48 -> 44 bytes (static_assert);
+  `<initializer_list>` / `<memory>` / `preferences.h` only with `USE_CANOPEN_PDO`. `storage_test` now has a TPDO table
+  too. Not done: compile-time PDO counts (option A, `cg.slot_list()`-like, an API change for callers), storage
+  optional in `enable_pdo()` (no user without it yet). 168 C++ + 52 Python tests, builds esp8266-ard / esp32-idf /
+  rp2040-ard (no canopen warnings), clang-tidy on the changed files. Opened as esphome/esphome#23460 (2026-11-28).
+  Open: the PDO section of the developer docs (developers.esphome.io#382's page).
 
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):

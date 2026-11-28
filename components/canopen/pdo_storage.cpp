@@ -48,6 +48,7 @@ static constexpr uint32_t PDO_STORE_MAGIC = 0x314F4450;
 // firmware, another PDO layout) are ignored instead of being applied to mappings they weren't made for.
 void CANopenComponent::load_pdos_() {
   static_assert(std::is_trivially_copyable_v<PdoParams>, "PdoParams are stored as bytes");
+  static_assert(sizeof(PdoParams) == 44, "PdoParams without padding");
   if (global_preferences == nullptr || !this->has_pdos_())
     return;
   uint32_t key = fnv1a_hash_extend(FNV1_OFFSET_BASIS, "canopen_pdo");
@@ -71,25 +72,26 @@ void CANopenComponent::load_pdos_() {
   uint32_t magic = 0;
   if (!this->pdo_valid_pref_.load(&magic) || magic != PDO_STORE_MAGIC)
     return;
-  // into copies: a failed load leaves the defaults
-  std::vector<PdoParams> rpdos = this->rpdos_;
-  std::vector<PdoParams> tpdos = this->tpdos_;
-  if ((!rpdos.empty() &&
-       !this->rpdo_pref_.load(reinterpret_cast<uint8_t *>(rpdos.data()), rpdos.size() * sizeof(PdoParams))) ||
-      (!tpdos.empty() &&
-       !this->tpdo_pref_.load(reinterpret_cast<uint8_t *>(tpdos.data()), tpdos.size() * sizeof(PdoParams)))) {
-    ESP_LOGW(TAG, "Stored PDO parameters incomplete, using the defaults");
+  // Straight into the tables: the key covers their sizes, and a failed load leaves the buffer as it was (the backends
+  // check the length / checksum before copying). Only a TPDO table that fails after the RPDOs loaded mixes stored and
+  // default parameters; each table is consistent on its own.
+  if (!this->rpdos_.empty() && !this->rpdo_pref_.load(reinterpret_cast<uint8_t *>(this->rpdos_.begin()),
+                                                      this->rpdos_.size() * sizeof(PdoParams))) {
+    ESP_LOGW(TAG, "Stored PDO parameters unreadable, using the defaults");
     return;
   }
-  this->rpdos_ = std::move(rpdos);
-  this->tpdos_ = std::move(tpdos);
+  if (!this->tpdos_.empty() && !this->tpdo_pref_.load(reinterpret_cast<uint8_t *>(this->tpdos_.begin()),
+                                                      this->tpdos_.size() * sizeof(PdoParams))) {
+    ESP_LOGW(TAG, "Stored TPDO parameters unreadable, the TPDOs use the defaults");
+    return;
+  }
   ESP_LOGI(TAG, "PDO parameters loaded from storage (0x1011 \"load\" restores the defaults)");
 }
 
 bool CANopenComponent::store_pdos_() {
-  bool ok = (this->rpdos_.empty() || this->rpdo_pref_.save(reinterpret_cast<const uint8_t *>(this->rpdos_.data()),
+  bool ok = (this->rpdos_.empty() || this->rpdo_pref_.save(reinterpret_cast<const uint8_t *>(this->rpdos_.begin()),
                                                            this->rpdos_.size() * sizeof(PdoParams))) &&
-            (this->tpdos_.empty() || this->tpdo_pref_.save(reinterpret_cast<const uint8_t *>(this->tpdos_.data()),
+            (this->tpdos_.empty() || this->tpdo_pref_.save(reinterpret_cast<const uint8_t *>(this->tpdos_.begin()),
                                                            this->tpdos_.size() * sizeof(PdoParams))) &&
             this->pdo_valid_pref_.save(&PDO_STORE_MAGIC) && global_preferences->sync();
   if (ok) {

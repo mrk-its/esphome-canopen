@@ -67,6 +67,7 @@ void CANopenComponent::setup() {
   this->add_sdo_client_od_();
 #endif
 #ifdef USE_CANOPEN_PDO
+  this->finalize_pdos_();
   if (node) {
     this->add_pdo_storage_od_();
     this->add_pdo_od_();

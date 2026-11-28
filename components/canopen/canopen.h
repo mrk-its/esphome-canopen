@@ -2,20 +2,22 @@
 
 #include <array>
 #include <cstring>
-#include <initializer_list>
 #include <utility>
 #include <vector>
 
 #include "esphome/core/component.h"
 #include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
-#include "esphome/core/preferences.h"
 #include "esphome/components/canbus/canbus.h"
 
 #include "od.h"
 #include "types.h"
 
 #ifdef USE_CANOPEN_PDO
+#include <initializer_list>
+#include <memory>
+
+#include "esphome/core/preferences.h"
 #include "storage/CO_storage.h"
 #endif
 
@@ -435,26 +437,34 @@ class CANopenComponent : public Component {
 
 #ifdef USE_CANOPEN_PDO
   // --- PDOs (pdo.cpp) ---
+  // ordered by size: no padding (stored as bytes, see load_pdos_())
   struct PdoParams {
     uint32_t cob_id{0x80000000};  // not valid
-    uint8_t transmission_type{254};
+    std::array<uint32_t, 8> map{};
     uint16_t inhibit_time{0};  // TPDO only, 100 us
     uint16_t event_timer{0};   // ms
+    uint8_t transmission_type{254};
     uint8_t map_count{0};
-    std::array<uint32_t, 8> map{};
   };
   void add_pdo_od_();
   void config_pdo_(CO_config_t &cfg);
   bool init_pdo_();
   void process_pdo_(uint32_t dt_us);
-  bool configure_pdo_(std::vector<PdoParams> &pdos, const LogString *kind, uint8_t n, uint32_t cob_id,
-                      std::initializer_list<PdoMapping> mappings, uint16_t event_timer_ms, uint16_t inhibit_time_100us,
-                      uint8_t transmission_type);
+  bool configure_pdo_(bool tpdo, uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
+                      uint16_t event_timer_ms, uint16_t inhibit_time_100us, uint8_t transmission_type);
+  // setup(): copies the configured PDOs into rpdos_ / tpdos_ and frees what configure_*pdo() collected
+  void finalize_pdos_();
   void add_pdo_map_(uint16_t index, PdoParams &pdo);
   bool has_pdos_() const { return !this->rpdos_.empty() || !this->tpdos_.empty(); }
-  // index = PDO number; the vectors are sized before setup() and not resized afterwards (the OD points into them)
-  std::vector<PdoParams> tpdos_;
-  std::vector<PdoParams> rpdos_;
+  // what configure_*pdo() collects until setup(), index = PDO number
+  struct PdoPending {
+    std::vector<PdoParams> rpdos;
+    std::vector<PdoParams> tpdos;
+  };
+  std::unique_ptr<PdoPending> pdo_pending_;
+  // from setup() on, exact size (the OD records point into them), index = PDO number
+  FixedVector<PdoParams> rpdos_;
+  FixedVector<PdoParams> tpdos_;
   uint8_t tpdo_comm_highest_{5};
   uint8_t rpdo_comm_highest_{5};
 
