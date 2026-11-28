@@ -1387,7 +1387,7 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `<initializer_list>` / `<memory>` / `preferences.h` only with `USE_CANOPEN_PDO`. `storage_test` now has a TPDO table
   too. Not done: compile-time PDO counts (option A, `cg.slot_list()`-like, an API change for callers), storage
   optional in `enable_pdo()` (no user without it yet). 168 C++ + 52 Python tests, builds esp8266-ard / esp32-idf /
-  rp2040-ard (no canopen warnings), clang-tidy on the changed files. Opened as esphome/esphome#23460 (2026-11-28).
+  rp2040-ard (no canopen warnings), clang-tidy on the changed files. Opened as esphome/esphome#23460 (2026-11-28), switched to draft the same day.
   Open: the PDO section of the developer docs (developers.esphome.io#382's page).
 
 #### Follow-ups of PR 4 (2026-11-28)
