@@ -1387,6 +1387,24 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   to react), and that `set_nmt_state()` logs a command rejected as pending (it already did); unmonitored ids answered
   as before (#issuecomment-7239694989).
 
+#### Follow-ups of PR 5 (2026-11-28, open)
+- **Local SDO upload loop (bug, not fixed; a separate small fix PR on `dev`, not part of PR 6).** A read of our own
+  node id (`read_sdo()` / `read_sdo_data()` to `node_id`, served from our OD without frames) of an entry whose
+  `OdObject::od_read()` returns `OD_RESULT_PARTIAL` without data spins forever in `CANopenComponent::drain_upload_()`
+  (`sdo_client.cpp`): CANopenNode's local upload (`CO_SDOclient.c`, `CO_SDO_ST_UPLOAD_LOCAL_TRANSFER`) returns
+  `CO_SDO_RT_waitingLocalTransfer` with nothing in the fifo, and the drain loop calls `CO_SDOclientUpload()` again in
+  the same pass, so `loop()` never returns (watchdog reset). Needs a broken handler; nothing in our code triggers it.
+  Not affected: a handler returning data endlessly (aborted past the reader's capacity), remote reads (the client's
+  timeout ends them), `read_od()` (`ObjectDictionary::read()` already returns `OD_RESULT_GENERAL` for `PARTIAL` without
+  progress). Fix: in the drain loop, `waitingLocalTransfer` without new bytes aborts the transfer with
+  `CO_SDO_AB_GENERAL` (the rule `read()` uses); test in `processing_test.cpp` next to `OwnIdReadCancelledByItsHandler`:
+  a `PARTIAL`-without-data handler read from our own id ends in an abort, and the client works afterwards. The code is
+  from PR 1 / PR 3 (merged); PR 5's handlers make such a handler possible. Found while checking Copilot's unpublished
+  "human assessment" categories (review on `28a0eac028`: "a potentially nonterminating upload loop"); the other
+  categories of that review and the one on `06d30afe92` were covered. A drafted PR comment for them was not posted
+  (PR 5 merged); mention the categories in the fix PR's description instead.
+- **Developer docs** esphome/developers.esphome.io#382 (branch `canopen-hub`, `608eaad`): still open after PR 5's merge.
+
 ### Possible reorder: node monitoring without the node core (not planned, 2026-11-07)
 An option for later, not the current plan: replace CANopenNode's heartbeat consumer with our own monitor on PR 2's
 decoded heartbeat frames, so node monitoring works on a hub without `node_id` and can come right after PR 2.
