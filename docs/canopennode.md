@@ -1398,6 +1398,23 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   second commit, conflicts with PR 7-8 lines resolved), both pushed; description updated. 168 C++ + 54 Python tests on
   the cut; `test/esp8266_mapper.yaml` here (upstream venv) builds PDOs without storage. PR marked ready for review
   again (head `bd3f70d42c`).
+- **First reviews (2026-11-28; Copilot 12 threads, esphbot changes requested):** fixed as one commit (`canopen-full`
+  `9cae19265c`, cut `28798f8d57`, pushed): `enable_pdo()` fails with only client-only hubs and the PDO setup is under
+  `USE_CANOPEN_NODE`; `configure_*pdo()` rejects client-only hubs, transmission types other than 254 / 255, COB-IDs
+  above 11 bits or restricted by CiA 301 (the bare-base convention is gone); queued TPDO frames dropped on leaving
+  OPERATIONAL (`discard_pending_tpdos_()` at the NMT state change, before the next flush); storage: the marker holds the
+  whole key hash, invalid while a save writes the tables, the key includes `set_pdo_storage_key()` (a hash of the hub
+  id, from the FINAL codegen hook). Tests: `ClientOnlyHubRejectsPdos`, `QueuedTpdoDroppedOnLeavingOperational`,
+  `HubsKeepTheirOwnParameters`, `client_only_pdo.yaml` (test component `fake_canopen_pdo`); 171 C++ + 55 Python on the
+  cut, builds and clang-tidy clean, `esp8266_mapper.yaml` here builds; `canopen_entities`' COB-IDs (all node ids)
+  aren't restricted. Declined with reasons: mapped-read errors (CANopenNode's `CO_TPDOsend()` ignores them), a
+  pending TPDO's payload replaced (latest value wins), the platform storage budget (no portable check; opt-in; SDO
+  abort on failure); the dev docs will cover handler and size notes. 11 threads answered and resolved, esphbot answered
+  in #issuecomment-7245089646, description updated.
+  **Open:** Copilot thread 4728553792 (valid, not answered): CANopenNode adds the node id to a COB-ID equal to the bare
+  predefined base of TPDO / RPDO 0-3 (`0x280`, `0x380`, `0x480`, `0x200`-`0x500` still allowed), so a full ID can
+  change; fix: `-DCO_TPDO_DEFAULT_CANID_COUNT=0` / `-DCO_RPDO_DEFAULT_CANID_COUNT=0` in `enable_pdo()` (`CANopen.c`
+  `CO_CANopenInitPDO()`), plus a test.
 - **Developer docs, to write:** a PDO section on the hub's page (branch stacked on `canopen-hub`, not in #382, which
   covers PR 5): `enable_pdo(storage=)`, `configure_tpdo()` / `configure_rpdo()` before setup (they fix which PDOs
   exist), `request_tpdo()`, `OD_TPDO` / `OD_RPDO`, and runtime reconfiguration: SDO writes apply at once
