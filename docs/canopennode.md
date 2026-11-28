@@ -1334,15 +1334,20 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `cv.positive_time_period_milliseconds`, tests `profile_timeout_too_long.yaml` / `profile_timeout_zero.yaml`; 52
   Python tests on the cut), answered in #issuecomment-7241880835, description updated. PR 6 rebased onto the new cut (see "PR 6 as cut"). developers.esphome.io#382:
   `608eaad` (`register_node()` range check, `write_od()` / `read_od()` refuse an invalid OD; markdownlint clean).
+- **clang-tidy fix (2026-11-28):** CI's clang-tidy (esp32-idf) failed on `b08ea59aab`'s test (`ForwardsOnARunningHub`
+  kept the recorder pointer in a non-const global; locally only the hub sources had been tidied, not the tests: tidy
+  the changed test files too). bdraco fixed it on the cut (`c5a83d97e8`, the pointer a function-local static); same
+  change on `canopen-full` (`846066c719`, then `06e0d293ae` with his exact version), pushed, hub synced here. PR closed
+  and reopened; CI on `c5a83d97e8`: 42 pass, 11 skipped.
 - **Next:** the reviews of #23440 (fixes on `canopen-full` first, then cherry-picked onto the cut, as for PR 4) and of
   developers.esphome.io#382 (API changes in later PRs go to that page too). esphome.io docs: none for now (no YAML
   options; at most `write_od()` / `read_od()` under "Lambdas", not decided).
 
 #### PR 6 as cut (2026-11-28, not opened yet)
-- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `cdccaf959f`, one commit "[canopen] Add own PDOs
+- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `b44fa0f636`, one commit "[canopen] Add own PDOs
   (configure_tpdo() / configure_rpdo(), request_tpdo()) and store / restore of their parameters (0x1010 / 0x1011)") on
-  the PR 5 cut `28a0eac028` (2026-11-28, clean rebase, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
-  Python tests; earlier `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
+  the PR 5 cut `c5a83d97e8` (2026-11-28, clean rebase, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
+  Python tests; earlier `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
 - **Content:** `pdo.cpp`, `pdo_storage.cpp`, `enable_pdo()`, `OD_TPDO` / `OD_RPDO`, `PdoMapping`, the PDO / storage
   hooks in `canopen.cpp`, the PDO API and members in `canopen.h`, "PDOs" in `require_node_id()`'s docstring and the
   `OdObject` comment; `defines.h` `USE_CANOPEN_PDO`, `CO_CONFIG_PDO`, `CO_CONFIG_STORAGE`. Tests: `pdo_test`,
