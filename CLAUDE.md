@@ -46,7 +46,7 @@ answered: 2 fixed, 1 documented, 1 kept, the queue compiled only with two or mor
 bdraco's commits) is **merged upstream** (2026-11-28, squash `6af9264c3e`, same canopen tree as the cut head); its
 developer docs esphome/developers.esphome.io#382 (the hub's API page, branch `canopen-hub` `608eaad`) are still open
 (`docs/canopennode.md`, "PR 5 as cut"). PR 6 (own PDOs + store / restore) is cut on `canopen-pr6-pdo-storage`
-(`bd3f70d42c`, on `upstream/dev` `6af9264c3e`, pushed) and open upstream: esphome/esphome#23460 (2026-11-28, a draft for a while that day, ready again with the optional storage; its
+(`abaf67e2de`, on `upstream/dev` `6af9264c3e`, pushed) and open upstream: esphome/esphome#23460 (2026-11-28, a draft for a while that day, ready again with the optional storage; its
 developer docs, a PDO section on the hub's page, still to write) ("PR 6 as cut"). The cut's history and test
 results: `docs/canopennode.md`, "PR 1 as cut". Fixes go to `canopen-full` first, then into the open PR's cut. Before work in `../esphome` or `../esphome-docs`, read their AGENTS.md / CLAUDE.md
 (conventions, `node script/lint.mjs` for the docs).
