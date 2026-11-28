@@ -1419,6 +1419,12 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `compile_commands.json`. ESP-IDF (`-Wextra`) shows two `-Wtype-limits` warnings in CANopenNode
   (`if (i < CO_xPDO_DEFAULT_CANID_COUNT)` = `i < 0U`): kept (user's choice), noted in the thread reply; the fix would
   be a `#if CO_xPDO_DEFAULT_CANID_COUNT > 0` guard in CANopenNode (upstream not fixed as of 2026-11-28).
+- **esphbot's second review (2026-11-28 20:15, approved on `28798f8d57`, unprompted after the push):** all four earlier
+  points closed, our three declines accepted in their threads. Two non-blocking notes, done (`canopen-full`
+  `21b65d001f`, cut `1336182b2f`, pushed; answered in #issuecomment-7245478813): `request_tpdo(index, sub)` returns
+  false without TPDOs (test `RequestWithoutTpdos`), its comment says true = request flag set; the storage comment says
+  a renamed hub id starts from the default PDO parameters. 173 C++ + 55 Python tests on the cut. esphbot reviews by
+  itself after pushes; `@esphbot review` (only bdraco used it so far) asks sooner.
 - **Developer docs, to write:** a PDO section on the hub's page (branch stacked on `canopen-hub`, not in #382, which
   covers PR 5): `enable_pdo(storage=)`, `configure_tpdo()` / `configure_rpdo()` before setup (they fix which PDOs
   exist), `request_tpdo()`, `OD_TPDO` / `OD_RPDO`, and runtime reconfiguration: SDO writes apply at once
