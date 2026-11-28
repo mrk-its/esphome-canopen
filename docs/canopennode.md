@@ -1343,15 +1343,22 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   printed the node id as `:02x`, the other Python messages `:02X` (since bdraco's `39769d9cf4`; the C++ logs stay
   `0x%02x`). Fixed: `canopen-full` `91ff8689d7`, cut `06d30afe92`, pushed (the 70 s test config uses node 0x2a, so
   the test checks the case); hub synced here. Its repeated "silent failure" point on `write()` is settled (declined).
+- **bdraco's `29efc8a475` (2026-11-28, on the cut, now its head):** shorter comments and docstrings, no code change.
+  Ported to `canopen-full` (`f9ef3751b9`, pushed; conflicts in `__init__.py`, `canopen.h`, `od_handler.h` resolved in
+  his style plus the PR 6-8 mentions: `enable_pdo()` / `enable_sdo_block()`, `configure_tpdo()` / `request_tpdo()`,
+  the PDO files, OTA, PDO-mapped entries); hub synced here. Open: Copilot's last two reviews (on `28a0eac028` and
+  `06d30afe92`) list only unpublished "human assessment" categories; checked, all covered except a real one: a local
+  SDO upload spins forever in `drain_upload_()` when an own-OD handler returns `PARTIAL` without data
+  (`CO_SDO_RT_waitingLocalTransfer`, nothing in the fifo; `read()` already guards it). Fix and reply not done yet.
 - **Next:** the reviews of #23440 (fixes on `canopen-full` first, then cherry-picked onto the cut, as for PR 4) and of
   developers.esphome.io#382 (API changes in later PRs go to that page too). esphome.io docs: none for now (no YAML
   options; at most `write_od()` / `read_od()` under "Lambdas", not decided).
 
 #### PR 6 as cut (2026-11-28, not opened yet)
-- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `806f86efee`, one commit "[canopen] Add own PDOs
+- **Branch:** `canopen-pr6-pdo-storage` (mrk-its/esphome, `2907351f6d`, one commit "[canopen] Add own PDOs
   (configure_tpdo() / configure_rpdo(), request_tpdo()) and store / restore of their parameters (0x1010 / 0x1011)") on
-  the PR 5 cut `06d30afe92` (2026-11-28, clean rebase, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
-  Python tests; earlier `b44fa0f636` on `c5a83d97e8`, `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
+  the PR 5 cut `29efc8a475` (2026-11-28, comment conflicts resolved as on `canopen-full` without PR 7-8, content identical to `canopen-full`'s PR 6 part; 168 C++ + 52
+  Python tests; earlier `806f86efee` on `06d30afe92`, `b44fa0f636` on `c5a83d97e8`, `cdccaf959f` on `28a0eac028`, `6a16a99fcc` on `34db860a5a`, `0b4bb79c88` on `b62775e08d`, first cut `a9b0c705e0` on `2047576b00`). Worktree `~/.cache/esphome-wt/pr6`.
 - **Content:** `pdo.cpp`, `pdo_storage.cpp`, `enable_pdo()`, `OD_TPDO` / `OD_RPDO`, `PdoMapping`, the PDO / storage
   hooks in `canopen.cpp`, the PDO API and members in `canopen.h`, "PDOs" in `require_node_id()`'s docstring and the
   `OdObject` comment; `defines.h` `USE_CANOPEN_PDO`, `CO_CONFIG_PDO`, `CO_CONFIG_STORAGE`. Tests: `pdo_test`,
