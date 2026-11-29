@@ -97,7 +97,8 @@ class MappedEntity : public canopen::OdObject {
   // scale of a 1 / 2 byte sensor or number (metadata subindices 7 / 8), also the color temperature range of a light
   void set_min_max(float min_value, float max_value);
 
-  void add_to_od(canopen::ObjectDictionary &od);
+  // adds the three records and their handlers; returns the number of record subs added
+  size_t add_to_od(canopen::ObjectDictionary &od);
   // new value of state sub (1..), sent by the TPDO that maps it
   void set_state(uint8_t sub, uint32_t value);
   // sensor / number value, scaled to the state's size
@@ -188,6 +189,10 @@ class CANopenEntities : public Component {
   explicit CANopenEntities(canopen::CANopenComponent *hub) : hub_(hub) {}
 
   void set_layout_hash(uint32_t hash) { this->layout_hash_ = hash; }
+  // what codegen declared with canopen.request_od() (layout.od_counts()), checked against what setup() adds
+  void set_od_declared(uint16_t records, uint16_t record_subs, uint16_t handlers) {
+    this->od_declared_ = {records, record_subs, handlers};
+  }
   // our node id (the hub's, from codegen)
   void set_node_id(uint8_t node_id) { this->node_id_ = node_id; }
   void enable_od_writer() { this->od_writer_ = true; }
@@ -250,6 +255,8 @@ class CANopenEntities : public Component {
 
  protected:
   MappedEntity *add_entity_(EntityBase *entity, uint8_t index, uint32_t type);
+  // logs a mismatch between od_used_ and od_declared_
+  void check_od_usage_();
 #ifdef CANOPEN_ENTITIES_TPDO_REQUESTS
   static constexpr uint32_t TPDO_REQUEST_TIMEOUT_ID = 0;
   void schedule_tpdo_requests_();
@@ -294,6 +301,9 @@ class CANopenEntities : public Component {
   // 0x3002: TPDO layout hash (layout.py)
   uint8_t layout_highest_{1};
   uint32_t layout_hash_{0};
+  // records, record subs, handlers: declared by codegen / added in setup()
+  std::array<uint16_t, 3> od_declared_{};
+  std::array<uint16_t, 3> od_used_{};
 };
 
 // An entity of a remote node (remote_nodes) that a local component controls, for components on top of

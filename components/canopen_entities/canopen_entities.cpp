@@ -209,7 +209,7 @@ void MappedEntity::command_(uint8_t sub, uint32_t value) {
   }
 }
 
-void MappedEntity::add_to_od(canopen::ObjectDictionary &od) {
+size_t MappedEntity::add_to_od(canopen::ObjectDictionary &od) {
   // metadata: strings only if not empty (can2mqtt skips missing subindices), read by od_read()
   std::array<RecordSub, 10> meta;
   size_t n = 0;
@@ -258,6 +258,7 @@ void MappedEntity::add_to_od(canopen::ObjectDictionary &od) {
     commands[i + 1] = {uint8_t(i + 1), OD_WRITE | OD_RPDO, &this->commands_[i], this->state_sizes_[i]};
   od.add_record(this->commands_index(), commands.data(), this->states_count_ + 1);
   od.set_object(this->commands_index(), this);
+  return n + 2 * (this->states_count_ + 1);
 }
 
 void MappedEntity::set_state(uint8_t sub, uint32_t value) {
@@ -564,12 +565,15 @@ void CANopenEntities::setup() {
   if (this->od_writer_)
     this->hub_->add_frame_listener(this->od_writer_listener_);
   auto &od = this->hub_->get_od();
+  // what is added below, for check_od_usage_(): records, record subs, handlers
+  auto &[records, subs, handlers] = this->od_used_;
 #ifdef CANOPEN_ENTITIES_REMOTE_SLOTS
   for (size_t n = 0; n < this->slots_.size(); n++) {
     RemoteSlot &slot = this->slots_[n];
     uint16_t index = remote_slot_index(n);
     od.add_record(index, {{0, OD_READ, &slot.highest, 1}, {1, OD_READ | OD_RPDO, &slot.value, slot.size}});
     od.set_object(index, &slot);
+    records++, subs += 2, handlers++;
   }
 #endif
   // 0x2001: one allocation, freed when the OD has copied it
@@ -578,7 +582,8 @@ void CANopenEntities::setup() {
   types.push_back({0, OD_READ, &this->types_highest_, 1});
   for (auto &entity : this->entities_) {
     types.push_back({entity.get_index(), OD_READ, entity.type_storage(), 4});
-    entity.add_to_od(od);
+    subs += entity.add_to_od(od);
+    records += 3, handlers += 3;
   }
   od.add_record(0x2001, types.data(), types.size());
   od.add_record(0x3002, {{0, OD_READ, &this->layout_highest_, 1}, {1, OD_READ, &this->layout_hash_, 4}});
@@ -586,6 +591,8 @@ void CANopenEntities::setup() {
   od.add_record(0x3001, {{0, OD_READ, &this->tpdo_request_object_.highest, 1},
                          {1, OD_WRITE, &this->tpdo_request_object_.mask, 1}});
   od.set_object(0x3001, &this->tpdo_request_object_);
+  records += 3, subs += types.size() + 2 + 2, handlers++;
+  this->check_od_usage_();
 #ifdef CANOPEN_ENTITIES_TPDO_REQUESTS
   this->hub_->add_on_nmt_state_callback([this](canopen::NMTState state) {
     if (state != canopen::NMTState::NMT_STATE_OPERATIONAL)
@@ -637,9 +644,24 @@ void CANopenEntities::send_tpdo_requests_() {
 }
 #endif
 
+// layout.od_counts() must match what setup() adds: records and handlers exactly, record subs as an upper bound
+// (metadata strings that are empty at runtime aren't added). A shortfall only wastes table space; an excess fails
+// the hub's finalize() anyway, but this names the component.
+void CANopenEntities::check_od_usage_() {
+  auto &used = this->od_used_;
+  auto &declared = this->od_declared_;
+  if (used[0] != declared[0] || used[1] > declared[1] || used[2] != declared[2]) {
+    ESP_LOGE(TAG, "OD usage doesn't match layout.od_counts(): records %u/%u, subs %u/%u, handlers %u/%u", used[0],
+             declared[0], used[1], declared[1], used[2], declared[2]);
+  }
+}
+
 void CANopenEntities::dump_config() {
   ESP_LOGCONFIG(TAG, "CANopen entities:");
   ESP_LOGCONFIG(TAG, "  TPDO layout hash: %08" PRIx32, this->layout_hash_);
+  ESP_LOGCONFIG(TAG, "  OD used/declared: records %u/%u, subs %u/%u, handlers %u/%u", this->od_used_[0],
+                this->od_declared_[0], this->od_used_[1], this->od_declared_[1], this->od_used_[2],
+                this->od_declared_[2]);
   ESP_LOGCONFIG(TAG, "  OD writer: %s", YESNO(this->od_writer_));
   ESP_LOGCONFIG(TAG, "  OD writer sends DAM-MPDO: %s", YESNO(this->od_writer_mpdo_));
 #ifdef CANOPEN_ENTITIES_TPDO_REQUESTS

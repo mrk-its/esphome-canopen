@@ -655,6 +655,7 @@ async def to_code(config: ConfigType) -> None:
         record_subs=record_subs,
         handlers=handlers,
     )
+    cg.add(var.set_od_declared(records, record_subs, handlers))
     canopen.request_pdos(
         config[canopen.CONF_CANOPEN_ID], rpdos=len(plan), tpdos=len(mapping)
     )

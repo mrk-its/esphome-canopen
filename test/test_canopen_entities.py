@@ -219,6 +219,8 @@ def test_codegen_od_and_pdo_tables(tmp_path):
         ],
         0,
     ) == mapper
+    # checked against what setup() adds (check_od_usage_())
+    assert re.search(rf"\w+->set_od_declared\({mapper[0]}, {mapper[1]}, {mapper[2]}\);", main_cpp)
     # the hub's own: 6 vars, 0x1018 / 0x1200 (8 subs); per TPDO a mapping array and a record of 5 subs
     vars_, arrays, records, record_subs, handlers = 6, 8, 2 + 8 + mapper[0], 8 + 8 * 5 + mapper[1], mapper[2]
     assert f"static canopen::OdTable<{vars_}, {arrays}, {records}, {record_subs}, {handlers}> " in main_cpp
