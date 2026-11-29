@@ -1388,7 +1388,7 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   too. Not done: compile-time PDO counts (option A, `cg.slot_list()`-like, an API change for callers), storage
   optional in `enable_pdo()` (no user without it yet). 168 C++ + 52 Python tests, builds esp8266-ard / esp32-idf /
   rp2040-ard (no canopen warnings), clang-tidy on the changed files. Opened as esphome/esphome#23460 (2026-11-28), switched to draft the same day.
-  Open: the PDO section of the developer docs (developers.esphome.io#382's page).
+  The PDO section of the developer docs: done, see "Developer docs" below.
 - **Storage optional (2026-11-28):** `enable_pdo(storage=False)`; `storage=True` adds `USE_CANOPEN_PDO_STORAGE` and
   `-DCO_CONFIG_STORAGE=0x01` (the port header defaults it to 0, so CO_storage isn't compiled otherwise);
   `pdo_storage.cpp`, the storage members, their includes (`preferences.h`, `CO_storage.h`) and the two `setup()` calls
