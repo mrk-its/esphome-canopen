@@ -6,7 +6,7 @@ other nodes (`remote_nodes`, docs/linking-nodes.md): remote state slots at 0x400
 RPDOs from the other nodes' TPDOs, `platform: canopen_entities` entities and `canopen_entities.<domain>.<action>` actions.
 """
 
-from collections import Counter
+from collections import defaultdict
 from collections.abc import Iterable
 import datetime as dt
 import logging
@@ -536,6 +536,44 @@ def pdo_mappings(entries: Iterable[int]) -> MockObj:
     return cg.RawExpression(f"{{{items}}}")
 
 
+def _od_ref(ref: tuple) -> str:
+    """C++ expression for a symbolic reference of layout.od_records(), relative to `self` (CANopenEntities *)."""
+    kind, *rest = ref
+    if kind == "entity":
+        pos, *field = rest
+        if not field:
+            return f"&self->entity({pos})"
+        name, *args = field
+        return f"self->entity({pos}).{name}_ptr({', '.join(map(str, args))})"
+    if kind == "slot":
+        n, *field = rest
+        return f"&self->remote_slot({n})" + (f".{field[0]}" if field else "")
+    if kind == "node":
+        return f"self->{rest[0]}_ptr()"
+    if kind == "tpdo_request":
+        return "&self->tpdo_request_object()" + (f".{rest[0]}" if rest else "")
+    raise ValueError(f"unknown OD reference {ref}")
+
+
+def od_builder(records: list) -> MockObj:
+    """Capture-less lambda (CANopenEntities::OdBuilder) adding layout.od_records() to the hub's OD."""
+    lines = []
+    for record in records:
+        subs = ", ".join(
+            f"{{{sub.sub}, {' | '.join(f'canopen::{a}' for a in sub.attrs)}, "
+            f"{_od_ref(sub.data) if sub.data else 'nullptr'}, {sub.size}}}"
+            for sub in record.subs
+        )
+        lines.append(f"  od.add_record(0x{record.index:04X}, {{{subs}}});")
+        if record.handler is not None:
+            lines.append(f"  od.set_object(0x{record.index:04X}, {_od_ref(record.handler)});")
+    body = "\n".join(lines)
+    return cg.RawExpression(
+        "[](canopen_entities::CANopenEntities *self, canopen::ObjectDictionary &od) {\n"
+        f"{body}\n}}"
+    )
+
+
 async def to_code(config: ConfigType) -> None:
     hub = await cg.get_variable(config[canopen.CONF_CANOPEN_ID])
     node_id = hub_config(CORE.config, config[canopen.CONF_CANOPEN_ID])[
@@ -583,14 +621,29 @@ async def to_code(config: ConfigType) -> None:
         or " no TPDOs",
     )
 
-    states_per_entity = Counter(index for index, *_ in states)
+    state_sizes = defaultdict(list)
+    for index, _tpdo, size, _label in states:
+        state_sizes[index].append(size)
+    # in the order they are added: their position is the one od_records() refers to
     od_entities = []
     for entity_config in sorted(config[CONF_ENTITIES], key=lambda e: e[CONF_INDEX]):
         entity = await cg.get_variable(entity_config[CONF_ID])
         domain, platform_config = resolve_entity(CORE.config, entity_config)
         index = entity_config[CONF_INDEX]
+        caps = 0
+        if domain in (layout.DOMAIN_LIGHT, layout.DOMAIN_COVER):
+            caps = layout.entity_caps(
+                domain, platform_config, entity_config.get(CONF_CAPS)
+            )
         od_entities.append(
-            (domain, entity_config.get(CONF_SIZE), states_per_entity[index])
+            layout.OdEntity(
+                index=index,
+                domain=domain,
+                state_sizes=tuple(state_sizes[index]),
+                strings=layout.entity_meta_strings(domain, platform_config),
+                size=entity_config.get(CONF_SIZE),
+                caps=caps,
+            )
         )
         if domain in (layout.DOMAIN_SENSOR, layout.DOMAIN_NUMBER):
             size = entity_config.get(CONF_SIZE, 4)
@@ -607,9 +660,6 @@ async def to_code(config: ConfigType) -> None:
             cg.add(var.add_switch(entity, index))
         elif domain in (layout.DOMAIN_LIGHT, layout.DOMAIN_COVER):
             # the OD layout depends on the caps: computed here (layout.py), not from the traits at runtime
-            caps = layout.entity_caps(
-                domain, platform_config, entity_config.get(CONF_CAPS)
-            )
             add = var.add_light if domain == layout.DOMAIN_LIGHT else var.add_cover
             cg.add(add(entity, index, caps))
         elif domain == layout.DOMAIN_ALARM:
@@ -647,15 +697,16 @@ async def to_code(config: ConfigType) -> None:
         cg.add_define("USE_CANOPEN_HEARTBEAT")
         for remote_node_id, mask in requests:
             cg.add(var.add_tpdo_request(remote_node_id, mask))
-    # the hub's OD and PDO table are sized at codegen
-    records, record_subs, handlers = layout.od_counts(od_entities, len(slots))
+    # our OD entries: setup() runs the generated builder; the hub's OD is sized from the same records
+    od_records = layout.od_records(od_entities, [state["size"] for _, state in slots])
+    cg.add(var.set_od_builder(od_builder(od_records)))
+    records, record_subs, handlers = layout.od_counts(od_records)
     canopen.request_od(
         config[canopen.CONF_CANOPEN_ID],
         records=records,
         record_subs=record_subs,
         handlers=handlers,
     )
-    cg.add(var.set_od_declared(records, record_subs, handlers))
     canopen.request_pdos(
         config[canopen.CONF_CANOPEN_ID], rpdos=len(plan), tpdos=len(mapping)
     )

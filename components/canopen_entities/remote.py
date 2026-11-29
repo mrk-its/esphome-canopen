@@ -303,7 +303,7 @@ def get_remote_node(name, path):
 
 # a gap in a remote TPDO: CANopenNode's dummy entry (index < 0x20, subindex 0), any length
 DUMMY_INDEX = 0x0005
-REMOTE_STATE_INDEX = 0x4000  # OD index of slot 0, see OBJECT_DICTIONARY.md
+REMOTE_STATE_INDEX = layout.REMOTE_SLOT_INDEX  # OD index of slot 0, see OBJECT_DICTIONARY.md
 RPDO_MAX_ENTRIES = 8  # mapping entries per PDO (CiA 301)
 
 

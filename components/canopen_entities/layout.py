@@ -8,6 +8,8 @@ actual TPDO mapping (0x1A00..0x1A07) and compares it with `layout_hash()`.
 No ESPHome imports here, so it can be unit-tested on its own.
 """
 
+from dataclasses import dataclass
+
 DOMAIN_SENSOR = "sensor"
 DOMAIN_NUMBER = "number"
 DOMAIN_BINARY_SENSOR = "binary_sensor"
@@ -247,44 +249,162 @@ def entity_state_sizes(domain, caps=None, size=None):
     return [size for _, size in entity_states(domain, caps, size)]
 
 
-# The OD records CANopenEntities adds in setup() (canopen_entities.cpp), declared to the hub with request_od()
-# (its OD is sized at codegen). Per entity, MappedEntity::add_to_od(): metadata, states and commands, each with a
-# handler. The metadata has sub 0, the non-empty strings of name, device class, unit and state class (all four
-# counted: an upper bound), min / max for sensors and numbers smaller than 4 bytes and min / max / step for numbers.
-ENTITY_OD_RECORDS = 3
-META_STRINGS = 4
-# 0x2001 (entity types, sub 0 + one per entity), 0x3002 (layout hash) and 0x3001 (TPDO request, with a handler)
-NODE_OD_RECORDS = 3
-NODE_OD_RECORD_SUBS = 1 + 2 + 2
-NODE_OD_HANDLERS = 1
-# a remote state slot (0x4000 + n): sub 0 and the value, with a handler
-SLOT_OD_RECORD_SUBS = 2
+# The OD entries of CANopenEntities, generated here: codegen turns od_records() into the add_record() / set_object()
+# calls of the OD builder that setup() runs (od_builder() in __init__.py), and od_counts() of the same list sizes the
+# hub's OD (request_od()), so the two can't drift apart.
+#
+# A sub's data is a symbolic reference, resolved to a C++ pointer by codegen:
+#   ("entity", pos, field, *args): MappedEntity::<field>_ptr(*args) of the entity at position pos (entities in the
+#       order they are added, by index): meta_highest, min, max, number_limit(i), states_count, state(i), command(i),
+#       type
+#   ("slot", n, field): RemoteSlot member of remote state slot n: highest, value
+#   ("node", field): CANopenEntities::<field>_ptr(): types_highest, layout_highest, layout_hash
+#   ("tpdo_request", field): TpdoRequestObject member: highest, mask
+#   None: no storage, the handler serves it (metadata strings)
+# A record's handler: ("entity", pos), ("slot", n), ("tpdo_request",) or None.
+
+# OD attributes (canopen::OD_*)
+OD_READ = "OD_READ"
+OD_WRITE = "OD_WRITE"
+OD_TPDO = "OD_TPDO"
+OD_RPDO = "OD_RPDO"
+
+# metadata subindices (OBJECT_DICTIONARY.md); 1..4 are strings, read from the entity by the handler
+META_NAME = 1
+META_DEVICE_CLASS = 2
+META_UNIT = 3
+META_STATE_CLASS = 4
+META_MIN_VALUE = 7
+META_MAX_VALUE = 8
+META_NUMBER_MIN = 9
+META_NUMBER_MAX = 10
+META_NUMBER_STEP = 11
+
+REMOTE_SLOT_INDEX = 0x4000
 
 
-def entity_od_record_subs(domain, size, states):
-    """Record subs of one entity's three records (upper bound), as MappedEntity::add_to_od() adds them; `size` of
-    a sensor / number (default 4), `states` its number of OD states."""
-    meta = 1 + META_STRINGS
-    if domain in (DOMAIN_SENSOR, DOMAIN_NUMBER) and (4 if size is None else size) != 4:
-        meta += 2
-    if domain == DOMAIN_NUMBER:
-        meta += 3
-    # states and commands: sub 0 and one sub per state each
-    return meta + 2 * (1 + states)
+@dataclass(frozen=True)
+class OdSub:
+    sub: int
+    attrs: tuple
+    data: tuple | None
+    size: int
 
 
-def od_counts(entities, slots):
-    """(records, record_subs, handlers) CANopenEntities adds to the OD, for request_od(): `entities` are
-    (domain, size, states) as for entity_od_record_subs(), `slots` the number of remote state slots."""
-    records = ENTITY_OD_RECORDS * len(entities) + NODE_OD_RECORDS + slots
-    record_subs = (
-        sum(entity_od_record_subs(*entity) for entity in entities)
-        + NODE_OD_RECORD_SUBS
-        + len(entities)
-        + SLOT_OD_RECORD_SUBS * slots
+@dataclass(frozen=True)
+class OdRecord:
+    index: int
+    subs: tuple
+    handler: tuple | None = None
+
+
+@dataclass(frozen=True)
+class OdEntity:
+    """An exposed entity, as od_records() needs it. `strings`: the metadata string subs (META_NAME..
+    META_STATE_CLASS) that exist, `size` of a sensor / number (None = 4), `caps` of a light / cover."""
+
+    index: int
+    domain: str
+    state_sizes: tuple
+    strings: tuple = (META_NAME,)
+    size: int | None = None
+    caps: int = 0
+
+
+def entity_meta_strings(domain, platform_config):
+    """The metadata string subs of an entity, from its validated config: the name always (the entity falls back
+    to the device's name), device class, unit and state class when set (unit / state class: sensors only)."""
+    strings = [META_NAME]
+    if platform_config.get("device_class"):
+        strings.append(META_DEVICE_CLASS)
+    if domain == DOMAIN_SENSOR:
+        if platform_config.get("unit_of_measurement"):
+            strings.append(META_UNIT)
+        if str(platform_config.get("state_class") or "") not in ("", "none"):
+            strings.append(META_STATE_CLASS)
+    return tuple(strings)
+
+
+def entity_has_min_max(entity):
+    """Metadata subs 7 / 8: the range of a 1 / 2 byte sensor or number, or a light's color temperature range (as
+    CANopenEntities::add_*() call set_min_max())."""
+    if entity.domain in (DOMAIN_SENSOR, DOMAIN_NUMBER):
+        return (4 if entity.size is None else entity.size) != 4
+    return entity.domain == DOMAIN_LIGHT and bool(entity.caps & LIGHT_CAP_COLOR_TEMPERATURE)
+
+
+def entity_od_records(pos, entity):
+    """The three records of one entity (metadata, states, commands), each with the entity as its handler."""
+    ref = ("entity", pos)
+    meta = [OdSub(0, (OD_READ,), (*ref, "meta_highest"), 1)]
+    meta += [OdSub(sub, (OD_READ,), None, 0) for sub in sorted(entity.strings)]
+    if entity_has_min_max(entity):
+        meta.append(OdSub(META_MIN_VALUE, (OD_READ,), (*ref, "min"), 4))
+        meta.append(OdSub(META_MAX_VALUE, (OD_READ,), (*ref, "max"), 4))
+    if entity.domain == DOMAIN_NUMBER:
+        for i, sub in enumerate((META_NUMBER_MIN, META_NUMBER_MAX, META_NUMBER_STEP)):
+            meta.append(OdSub(sub, (OD_READ,), (*ref, "number_limit", i), 4))
+    count = OdSub(0, (OD_READ,), (*ref, "states_count"), 1)
+    states = [count] + [
+        OdSub(i + 1, (OD_READ, OD_TPDO), (*ref, "state", i), size) for i, size in enumerate(entity.state_sizes)
+    ]
+    # commands: one per state, same size
+    commands = [count] + [
+        OdSub(i + 1, (OD_WRITE, OD_RPDO), (*ref, "command", i), size) for i, size in enumerate(entity.state_sizes)
+    ]
+    base = 0x2000 + 0x10 * entity.index
+    return [
+        OdRecord(base, tuple(meta), ref),
+        OdRecord(base + 1, tuple(states), ref),
+        OdRecord(base + 2, tuple(commands), ref),
+    ]
+
+
+def od_records(entities, slot_sizes):
+    """All OD records of CANopenEntities: `entities` (OdEntity) in the order they are added, `slot_sizes` the size
+    of each remote state slot."""
+    records = [
+        OdRecord(
+            REMOTE_SLOT_INDEX + n,
+            (OdSub(0, (OD_READ,), ("slot", n, "highest"), 1), OdSub(1, (OD_READ, OD_RPDO), ("slot", n, "value"), size)),
+            ("slot", n),
+        )
+        for n, size in enumerate(slot_sizes)
+    ]
+    for pos, entity in enumerate(entities):
+        records += entity_od_records(pos, entity)
+    # 0x2001: entity types, sub N = type of entity N
+    types = [OdSub(0, (OD_READ,), ("node", "types_highest"), 1)]
+    types += [OdSub(entity.index, (OD_READ,), ("entity", pos, "type"), 4) for pos, entity in enumerate(entities)]
+    records.append(OdRecord(0x2001, tuple(types)))
+    # 0x3002: TPDO layout hash
+    records.append(
+        OdRecord(
+            0x3002,
+            (OdSub(0, (OD_READ,), ("node", "layout_highest"), 1), OdSub(1, (OD_READ,), ("node", "layout_hash"), 4)),
+        )
     )
-    handlers = ENTITY_OD_RECORDS * len(entities) + NODE_OD_HANDLERS + slots
-    return records, record_subs, handlers
+    # 0x3001: TPDO request
+    records.append(
+        OdRecord(
+            0x3001,
+            (
+                OdSub(0, (OD_READ,), ("tpdo_request", "highest"), 1),
+                OdSub(1, (OD_WRITE,), ("tpdo_request", "mask"), 1),
+            ),
+            ("tpdo_request",),
+        )
+    )
+    return records
+
+
+def od_counts(records):
+    """(records, record_subs, handlers) of od_records(), for request_od()."""
+    return (
+        len(records),
+        sum(len(record.subs) for record in records),
+        sum(record.handler is not None for record in records),
+    )
 
 
 def tpdo_number(entity_config):

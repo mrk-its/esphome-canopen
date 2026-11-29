@@ -174,25 +174,57 @@ def test_state_kinds(domain, caps, size, kinds):
 
 
 @pytest.mark.parametrize(
-    "domain, size, states, subs",
+    "entity, meta",
     [
-        # metadata: sub 0 + 4 strings; states and commands: sub 0 + one per state each
-        ("binary_sensor", None, 1, 5 + 4),
-        ("sensor", 4, 1, 5 + 4),
+        # metadata: sub 0 + the strings that exist
+        (layout.OdEntity(1, "binary_sensor", (1,)), [0, 1]),
+        (layout.OdEntity(1, "sensor", (4,), strings=(1, 2, 3, 4)), [0, 1, 2, 3, 4]),
         # min / max for 1 / 2 byte values
-        ("sensor", 2, 1, 7 + 4),
+        (layout.OdEntity(1, "sensor", (2,), size=2), [0, 1, 7, 8]),
         # number limits (min / max / step)
-        ("number", None, 1, 8 + 4),
-        ("number", 1, 1, 10 + 4),
-        ("light", None, 3, 5 + 8),
+        (layout.OdEntity(1, "number", (4,)), [0, 1, 9, 10, 11]),
+        (layout.OdEntity(1, "number", (1,), size=1), [0, 1, 7, 8, 9, 10, 11]),
+        # the color temperature range of a light
+        (layout.OdEntity(1, "light", (1, 1, 1), caps=7), [0, 1, 7, 8]),
+        (layout.OdEntity(1, "light", (1, 1), caps=3), [0, 1]),
     ],
 )
-def test_entity_od_record_subs(domain, size, states, subs):
-    assert layout.entity_od_record_subs(domain, size, states) == subs
+def test_entity_od_records(entity, meta):
+    records = layout.entity_od_records(2, entity)
+    assert [record.index for record in records] == [0x2010, 0x2011, 0x2012]
+    assert all(record.handler == ("entity", 2) for record in records)
+    assert [sub.sub for sub in records[0].subs] == meta
+    # states and commands: sub 0 + one per state, same sizes
+    states, commands = records[1].subs, records[2].subs
+    assert [(sub.sub, sub.size) for sub in states] == [(0, 1)] + [(i + 1, n) for i, n in enumerate(entity.state_sizes)]
+    assert [(sub.sub, sub.size) for sub in commands] == [(sub.sub, sub.size) for sub in states]
+    assert states[1].attrs == (layout.OD_READ, layout.OD_TPDO)
+    assert commands[1].attrs == (layout.OD_WRITE, layout.OD_RPDO)
+    assert states[1].data == ("entity", 2, "state", 0)
 
 
-def test_od_counts():
+def test_entity_meta_strings():
+    assert layout.entity_meta_strings("switch", {}) == (1,)
+    assert layout.entity_meta_strings("switch", {"device_class": "outlet"}) == (1, 2)
+    # unit / state class: sensors only
+    assert layout.entity_meta_strings("number", {"unit_of_measurement": "W", "state_class": "measurement"}) == (1,)
+    sensor = {"device_class": "power", "unit_of_measurement": "W", "state_class": "measurement"}
+    assert layout.entity_meta_strings("sensor", sensor) == (1, 2, 3, 4)
+    assert layout.entity_meta_strings("sensor", {"unit_of_measurement": "", "state_class": ""}) == (1,)
+
+
+def test_od_records():
     # the node's records only: 0x2001 (sub 0), 0x3002, 0x3001 (with a handler)
-    assert layout.od_counts([], 0) == (3, 5, 1)
-    # a switch and two remote state slots (a record of 2 subs and a handler each)
-    assert layout.od_counts([("switch", None, 1)], 2) == (3 + 3 + 2, 5 + 9 + 1 + 4, 1 + 3 + 2)
+    records = layout.od_records([], [])
+    assert [record.index for record in records] == [0x2001, 0x3002, 0x3001]
+    assert layout.od_counts(records) == (3, 5, 1)
+    # a switch at index 4 and two remote state slots (a record of 2 subs and a handler each)
+    records = layout.od_records([layout.OdEntity(4, "switch", (1,))], [1, 2])
+    assert [record.index for record in records] == [0x4000, 0x4001, 0x2040, 0x2041, 0x2042, 0x2001, 0x3002, 0x3001]
+    assert records[1].subs[1] == layout.OdSub(1, (layout.OD_READ, layout.OD_RPDO), ("slot", 1, "value"), 2)
+    # 0x2001: sub N = type of entity N
+    assert records[5].subs[1] == layout.OdSub(4, (layout.OD_READ,), ("entity", 0, "type"), 4)
+    # node: 5 + 1 (the switch's type); switch: metadata (sub 0, name), states, commands: 2 each; slots: 2 each
+    assert layout.od_counts(records) == (3 + 3 + 2, 5 + 1 + (2 + 2 + 2) + 4, 1 + 3 + 2)
+    # every index once (the hub's finalize() fails on a duplicate)
+    assert len({record.index for record in records}) == len(records)

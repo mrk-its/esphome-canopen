@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <vector>
 
 #include "esphome/core/log.h"
 #include "esphome/core/progmem.h"
@@ -13,25 +12,17 @@ namespace esphome::canopen_entities {
 
 ESPHOME_LOG_TAG(TAG, "canopen_entities");
 
-using canopen::OD_READ;
-using canopen::OD_RPDO;
-using canopen::OD_TPDO;
-using canopen::OD_WRITE;
 using canopen::OdResult;
-using RecordSub = canopen::ObjectDictionary::RecordSub;
 
 static constexpr uint16_t remote_slot_index(size_t n) { return 0x4000 + n; }
 
-// metadata subindices, see OBJECT_DICTIONARY.md
+// metadata subindices, see OBJECT_DICTIONARY.md (which exist: layout.od_records())
 static constexpr uint8_t META_NAME = 1;
 static constexpr uint8_t META_DEVICE_CLASS = 2;
 static constexpr uint8_t META_UNIT = 3;
 static constexpr uint8_t META_STATE_CLASS = 4;
-static constexpr uint8_t META_MIN_VALUE = 7;
 static constexpr uint8_t META_MAX_VALUE = 8;
-// numbers: the entity's own limits (traits), for the UI; 7 / 8 are the range of the scaled encoding
-static constexpr uint8_t META_NUMBER_MIN = 9;
-static constexpr uint8_t META_NUMBER_MAX = 10;
+// numbers: the entity's own limits (traits, subs 9..11), for the UI; 7 / 8 are the range of the scaled encoding
 static constexpr uint8_t META_NUMBER_STEP = 11;
 
 uint32_t scale_to_wire(float value, float min_val, float max_val, uint32_t max_int) {
@@ -134,6 +125,10 @@ OdResult MappedEntity::od_read(canopen::OdStream stream, void *buf, size_t count
   // a metadata string: copied out of the entity (flash on ESP8266) for every chunk
   char str[ENTITY_NAME_BUF_SIZE];
   size_t len = this->meta_string_(sub, str);
+  // codegen decides which strings exist (layout.entity_meta_strings()): one empty at runtime is one zero byte, as
+  // CANopenNode aborts zero-length uploads
+  if (len == 0)
+    len = 1;
   if (stream.offset() == 0)
     stream.set_size(len);  // size indication for the upload
   size_t total = std::min(stream.size(), len);
@@ -209,31 +204,14 @@ void MappedEntity::command_(uint8_t sub, uint32_t value) {
   }
 }
 
-size_t MappedEntity::add_to_od(canopen::ObjectDictionary &od) {
-  // metadata: strings only if not empty (can2mqtt skips missing subindices), read by od_read()
-  std::array<RecordSub, 10> meta;
-  size_t n = 0;
-  meta[n++] = {0, OD_READ, &this->meta_highest_, 1};
-  char str[ENTITY_NAME_BUF_SIZE];
-  for (uint8_t sub = META_NAME; sub <= META_STATE_CLASS; sub++) {
-    if (this->meta_string_(sub, str) > 0)
-      meta[n++] = {sub, OD_READ, nullptr, 0};
-  }
-  if (this->has_min_max_) {
-    meta[n++] = {META_MIN_VALUE, OD_READ, &this->min_value_, 4};
-    meta[n++] = {META_MAX_VALUE, OD_READ, &this->max_value_, 4};
-  }
+void MappedEntity::load_number_limits() {
 #ifdef USE_NUMBER
   switch (this->type_ & 0xFF) {
     case ENTITY_TYPE_NUMBER:
     case ENTITY_TYPE_NUMBER_UINT8:
     case ENTITY_TYPE_NUMBER_UINT16: {
-      // copied here, not in add_number(): the traits are set by then
       auto &traits = static_cast<number::Number *>(this->entity_)->traits;
       this->number_limits_ = {traits.get_min_value(), traits.get_max_value(), traits.get_step()};
-      meta[n++] = {META_NUMBER_MIN, OD_READ, &this->number_limits_[0], 4};
-      meta[n++] = {META_NUMBER_MAX, OD_READ, &this->number_limits_[1], 4};
-      meta[n++] = {META_NUMBER_STEP, OD_READ, &this->number_limits_[2], 4};
       this->meta_highest_ = META_NUMBER_STEP;
       break;
     }
@@ -241,24 +219,6 @@ size_t MappedEntity::add_to_od(canopen::ObjectDictionary &od) {
       break;
   }
 #endif
-  od.add_record(this->meta_index(), meta.data(), n);
-  od.set_object(this->meta_index(), this);
-
-  std::array<RecordSub, MAX_STATES + 1> states;
-  states[0] = {0, OD_READ, &this->states_count_, 1};
-  for (uint8_t i = 0; i < this->states_count_; i++)
-    states[i + 1] = {uint8_t(i + 1), OD_READ | OD_TPDO, &this->states_[i], this->state_sizes_[i]};
-  od.add_record(this->states_index(), states.data(), this->states_count_ + 1);
-  od.set_object(this->states_index(), this);
-
-  // commands: one per state, same size
-  std::array<RecordSub, MAX_STATES + 1> commands;
-  commands[0] = {0, OD_READ, &this->states_count_, 1};
-  for (uint8_t i = 0; i < this->states_count_; i++)
-    commands[i + 1] = {uint8_t(i + 1), OD_WRITE | OD_RPDO, &this->commands_[i], this->state_sizes_[i]};
-  od.add_record(this->commands_index(), commands.data(), this->states_count_ + 1);
-  od.set_object(this->commands_index(), this);
-  return n + 2 * (this->states_count_ + 1);
 }
 
 void MappedEntity::set_state(uint8_t sub, uint32_t value) {
@@ -564,35 +524,11 @@ uint32_t encode_remote_cmd(uint8_t encoding, float value, uint8_t size, float mi
 void CANopenEntities::setup() {
   if (this->od_writer_)
     this->hub_->add_frame_listener(this->od_writer_listener_);
-  auto &od = this->hub_->get_od();
-  // what is added below, for check_od_usage_(): records, record subs, handlers
-  auto &[records, subs, handlers] = this->od_used_;
-#ifdef CANOPEN_ENTITIES_REMOTE_SLOTS
-  for (size_t n = 0; n < this->slots_.size(); n++) {
-    RemoteSlot &slot = this->slots_[n];
-    uint16_t index = remote_slot_index(n);
-    od.add_record(index, {{0, OD_READ, &slot.highest, 1}, {1, OD_READ | OD_RPDO, &slot.value, slot.size}});
-    od.set_object(index, &slot);
-    records++, subs += 2, handlers++;
-  }
-#endif
-  // 0x2001: one allocation, freed when the OD has copied it
-  std::vector<RecordSub> types;
-  types.reserve(this->entities_.size() + 1);
-  types.push_back({0, OD_READ, &this->types_highest_, 1});
-  for (auto &entity : this->entities_) {
-    types.push_back({entity.get_index(), OD_READ, entity.type_storage(), 4});
-    subs += entity.add_to_od(od);
-    records += 3, handlers += 3;
-  }
-  od.add_record(0x2001, types.data(), types.size());
-  od.add_record(0x3002, {{0, OD_READ, &this->layout_highest_, 1}, {1, OD_READ, &this->layout_hash_, 4}});
+  for (auto &entity : this->entities_)
+    entity.load_number_limits();
   this->tpdo_request_object_.hub = this->hub_;
-  od.add_record(0x3001, {{0, OD_READ, &this->tpdo_request_object_.highest, 1},
-                         {1, OD_WRITE, &this->tpdo_request_object_.mask, 1}});
-  od.set_object(0x3001, &this->tpdo_request_object_);
-  records += 3, subs += types.size() + 2 + 2, handlers++;
-  this->check_od_usage_();
+  if (this->od_builder_ != nullptr)
+    this->od_builder_(this, this->hub_->get_od());
 #ifdef CANOPEN_ENTITIES_TPDO_REQUESTS
   this->hub_->add_on_nmt_state_callback([this](canopen::NMTState state) {
     if (state != canopen::NMTState::NMT_STATE_OPERATIONAL)
@@ -644,24 +580,9 @@ void CANopenEntities::send_tpdo_requests_() {
 }
 #endif
 
-// layout.od_counts() must match what setup() adds: records and handlers exactly, record subs as an upper bound
-// (metadata strings that are empty at runtime aren't added). A shortfall only wastes table space; an excess fails
-// the hub's finalize() anyway, but this names the component.
-void CANopenEntities::check_od_usage_() {
-  auto &used = this->od_used_;
-  auto &declared = this->od_declared_;
-  if (used[0] != declared[0] || used[1] > declared[1] || used[2] != declared[2]) {
-    ESP_LOGE(TAG, "OD usage doesn't match layout.od_counts(): records %u/%u, subs %u/%u, handlers %u/%u", used[0],
-             declared[0], used[1], declared[1], used[2], declared[2]);
-  }
-}
-
 void CANopenEntities::dump_config() {
   ESP_LOGCONFIG(TAG, "CANopen entities:");
   ESP_LOGCONFIG(TAG, "  TPDO layout hash: %08" PRIx32, this->layout_hash_);
-  ESP_LOGCONFIG(TAG, "  OD used/declared: records %u/%u, subs %u/%u, handlers %u/%u", this->od_used_[0],
-                this->od_declared_[0], this->od_used_[1], this->od_declared_[1], this->od_used_[2],
-                this->od_declared_[2]);
   ESP_LOGCONFIG(TAG, "  OD writer: %s", YESNO(this->od_writer_));
   ESP_LOGCONFIG(TAG, "  OD writer sends DAM-MPDO: %s", YESNO(this->od_writer_mpdo_));
 #ifdef CANOPEN_ENTITIES_TPDO_REQUESTS

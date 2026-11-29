@@ -202,25 +202,23 @@ def test_codegen_od_and_pdo_tables(tmp_path):
     main_cpp, _ = generate(tmp_path, ENTITIES)
     # 8 TPDOs (can2mqtt reads all of them), no RPDOs
     assert re.search(r"can_hub->set_pdo_table\(\w+, 0, 8\);", main_cpp)
-    # entity record subs (metadata with 4 strings + min / max + number limits, states, commands): sensor 9, sized
-    # sensor 11, binary sensor 9, switch 9, number 14, light 11 (state, brightness), cover 11 (state, position),
-    # alarm 9 = 83; plus 0x2001 (9), 0x3002 (2), 0x3001 (2)
-    mapper = (3 * 8 + 3, 83 + 9 + 2 + 2, 3 * 8 + 1)
-    assert layout.od_counts(
-        [
-            ("sensor", None, 1),
-            ("sensor", 1, 1),
-            ("binary_sensor", None, 1),
-            ("switch", None, 1),
-            ("number", 2, 1),
-            ("light", None, 2),
-            ("cover", None, 2),
-            ("alarm_control_panel", None, 1),
-        ],
-        0,
-    ) == mapper
-    # checked against what setup() adds (check_od_usage_())
-    assert re.search(rf"\w+->set_od_declared\({mapper[0]}, {mapper[1]}, {mapper[2]}\);", main_cpp)
+    # our OD entries: the builder setup() runs, generated from layout.od_records() like the counts sizing the OD
+    builder = re.search(r"set_od_builder\(\[\]\(canopen_entities::CANopenEntities \*self, "
+                        r"canopen::ObjectDictionary &od\) \{(.*?)\n\s*\}\);", main_cpp, re.S).group(1)
+    records = dict(re.findall(r"od\.add_record\(0x(\w+), \{(.*)\}\);", builder))
+    subs = {index: re.findall(r"\{(\d+), canopen::", record) for index, record in records.items()}
+    # metadata: temp (sensor) name, device class, unit; level (1 byte sensor) min / max; setpoint (2 byte number)
+    # min / max and its limits; relay only the name
+    assert subs["2010"] == ["0", "1", "2", "3"]
+    assert subs["2020"] == ["0", "1", "7", "8"]
+    assert subs["2050"] == ["0", "1", "7", "8", "9", "10", "11"]
+    assert subs["2040"] == ["0", "1"]
+    assert "od.set_object(0x2050, &self->entity(4));" in builder
+    assert "{1, canopen::OD_READ | canopen::OD_TPDO, self->entity(4).state_ptr(0), 2}" in records["2051"]
+    # entity records: temp 8, level 8, door 7, relay 6, setpoint 11, lamp 8, blind 8, alarm 6 = 62 subs; plus
+    # 0x2001 (9), 0x3002 (2), 0x3001 (2)
+    mapper = (len(records), sum(map(len, subs.values())), builder.count("od.set_object("))
+    assert mapper == (3 * 8 + 3, 62 + 9 + 2 + 2, 3 * 8 + 1)
     # the hub's own: 6 vars, 0x1018 / 0x1200 (8 subs); per TPDO a mapping array and a record of 5 subs
     vars_, arrays, records, record_subs, handlers = 6, 8, 2 + 8 + mapper[0], 8 + 8 * 5 + mapper[1], mapper[2]
     assert f"static canopen::OdTable<{vars_}, {arrays}, {records}, {record_subs}, {handlers}> " in main_cpp

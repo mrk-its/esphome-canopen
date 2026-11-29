@@ -74,9 +74,14 @@ PR 7, not upstream yet); since 2026-11-29 the same code is `canopen_entities`' o
 ## Layout
 `components/canopen_entities/`:
 - `__init__.py`: config schema and codegen, on top of the hub (`canopen_id`; hub hooks `canopen.request_pdos()`,
-  `request_od()` (the hub's OD is sized at codegen: declare every entry `setup()` adds, counts in `layout.od_counts()`),
-  `enable_sdo_block()`, `register_node()`...). Entity metadata / states / commands at `0x2000 + 16 * N`, the ESPHome
-  identity can2mqtt checks, the OD writer.
+  `request_od()`, `enable_sdo_block()`, `register_node()`...). Entity metadata / states / commands at
+  `0x2000 + 16 * N`, the ESPHome identity can2mqtt checks, the OD writer. OD generated in Python: `layout.od_records()`
+  is every record `canopen_entities` adds (which subs, symbolic data refs, handlers); `od_builder()` turns it into a
+  capture-less lambda of `add_record()` / `set_object()` calls (`set_od_builder()`, run by `setup()` before the hub's),
+  and `layout.od_counts()` of the same list goes to `request_od()`, so the OD size can't drift. New OD entries go into
+  `od_records()` (C++ only adds a `*_ptr()` accessor), not into `setup()`. Which metadata strings exist is decided
+  from the entity's config (`entity_meta_strings()`). Remote logs (`0x3100`) and the OTA platform still use the
+  old path (C++ adds, Python declares).
 - `layout.py`: entity states and TPDO layout computed from YAML (single source of truth; C++ gets caps from
   codegen and checks the layout hash at boot, OD `0x3002:1`). ESPHome-free, tested by `test/test_layout.py`.
 - `remote.py`: `remote_nodes` - loads another node's YAML (packages/substitutions/extend passes only, no
