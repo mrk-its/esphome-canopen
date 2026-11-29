@@ -1492,6 +1492,29 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   esphome/developers.esphome.io#382 (the hub's page with the "PDOs" section) are **merged** too, with bdraco's
   commits on `request_pdos()` / `request_od()` (head `79ec3c2e5`).
 
+#### PR 7 as cut (2026-11-29, esphome/esphome#23502)
+- **Branch:** `canopen-pr7-sdo-block` (mrk-its/esphome, `62c52fd9b9`, one commit "[canopen] Add SDO server block
+  transfer (sdo_block_size, enable_sdo_block())") on `upstream/dev` `dcddf6e3db`. Worktree `~/.cache/esphome-wt/pr7`.
+  Cut as `git diff upstream/dev...canopen-full` without the OTA paths (the two-dot diff reverts newer `dev` commits).
+- **Content:** `sdo_block_size` (schema, node option, firmware-wide check in `_final_validate`), `enable_sdo_block()`,
+  the `dump_config()` line, `defines.h` `CO_CONFIG_SDO_SRV*` / `CO_CONFIG_CRC16` / `CANOPEN_SDO_BLOCK_SIZE`. Tests:
+  `sdo_block_test.cpp` (download, lost segment, wrong CRC, upload), `block_size_differs.yaml`, the Python flag / default
+  / configured-size tests, `sdo_block_size: 32` in the build fixtures. The pinned CANopenNode `4.1.0-esphome.2` already
+  has `CO_CONFIG_SDO_SRV_BLKSIZE`. Left out: OTA (PR 8).
+- **Differences from `canopen-full`:** no "OTA: ota/." in `canopen.h`'s file list; `node.yaml` keeps its name (renamed
+  `no_ota.yaml` on `canopen-full`); `test_sdo_block_only_when_requested` (cut only: on `canopen-full`
+  `test_ota_only_when_requested` covers it).
+- **Lost segment test** (`LostSegmentResent`, `canopen-full` `795b0eb6d5`, folded into the cut): a segment dropped in
+  the middle of a block (the server ends the block at the next one and acks the last good one) and the last segment of
+  the transfer (only the server's block timeout ends the block: 70% of the 1 s SDO server timeout, on `micros()`, so
+  the test sleeps 800 ms). Checked by breaking the client's resend. Not covered: the first segment of a block lost (the
+  same timeout path).
+- **Checks:** 191 C++ + 63 Python tests; builds esp32-idf / esp8266-ard / rp2040-ard (CANopenNode's two known
+  `-Wtype-limits` warnings, IDF's legacy TWAI warning); clang-tidy esp32-idf-tidy on `canopen.cpp` and the test clean;
+  pre-commit clean. Hardware: the house dimmers (ESP32-S3, ESP-IDF) on the `canopen-full` hub load firmware with it.
+- **Open:** the user docs PR (esphome.io, `sdo_block_size`; text on esphome-docs `canopen-full`), `enable_sdo_block()` on
+  the developers.esphome.io hub page; both linked as "to follow" in the description.
+
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):
   docs commit `4e1c43c3a` on `canopen-pr4-monitor-nmt` (pushed), answered on the PR (#issuecomment-7238592396). Item 3
