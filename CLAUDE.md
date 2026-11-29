@@ -55,8 +55,11 @@ The MCP2515 TX order fix esphome/esphome#23513 (bdraco's TXB2-down rework) is me
 results: `docs/canopennode.md`, "PR 1 as cut". Fixes go to `canopen-full` first, then into the open PR's cut. Before work in `../esphome` or `../esphome-docs`, read their AGENTS.md / CLAUDE.md
 (conventions, `node script/lint.mjs` for the docs).
 OTA in the hub on CiA 302-3 program download objects (`0x1F50`/`0x1F51`/`0x1F56`/`0x1F57`) instead of the mapper's `0x3000`:
-`docs/canopen_ota.md`. Implemented on `canopen-full` and in can2mqtt `dev`, tested over CAN on the nucleo only; the mapper's
-OTA stays until the rest is tested. OTA is PR 8 of the current split (`canopen_ota.md`, "Upstream", calls it PR 7).
+`docs/canopen_ota.md`. Implemented on `canopen-full` and in can2mqtt `dev` (0.2.13-b7 in the house). In use on the
+house's ESP32 nodes (`zrodlana` `common/common_canopen_entities.yaml`: dimmer1-5, node-c3-*, martin-c3) since
+2026-11-22; the Zephyr stm32 nodes (`common/stm32_zephyr_can_node.yaml`, stm32-can-node-1..9) and
+`stm32l4_blinking_led` still use the mapper's `0x3000` OTA, which stays until they move. OTA is PR 8 of the current split
+(`canopen_ota.md`, "Upstream", calls it PR 7).
 
 ## Workflow
 - Always do new features and fixes on a `feature/<short-name>` branch (created from the current branch,
@@ -93,8 +96,8 @@ OTA stays until the rest is tested. OTA is PR 8 of the current split (`canopen_o
   `remote_state_slot()`), send commands (`send_command_()`) and read slots (`remote_state_()`). Keep it stable.
 - `log_buffer.*` / `remote_logs.*`: remote logs, see "Remote logs".
 - `ota/`: the `ota: - platform: canopen_entities` component, OD `0x3000`, wraps the platform's
-  `esphome::ota::make_ota_backend()`; optional zlib (miniz) decompression. Planned to move into the hub on CiA 302-3
-  objects (`docs/canopen_ota.md`).
+  `esphome::ota::make_ota_backend()`; optional zlib (miniz) decompression. Replaced by the hub's CiA 302-3 OTA
+  (`docs/canopen_ota.md`) on the ESP32 nodes; still used by the Zephyr stm32 nodes.
 `components/canopen_buttons/`: wall buttons on top of canopen_entities' `RemoteTarget`; `lights:` = `LightButton`
 (`light_button.*`): short press toggles, hold ramps the brightness (was `canopen_entities: light_buttons:` until
 2026-11-21, that key now fails with a pointer); `covers:` = `CoverButton` (`cover_button.*`): open / close buttons,

@@ -2,7 +2,8 @@
 
 Plan (2026-11-01). Hub side implemented 2026-11-02 on branch `canopen-full` of `~/repos/esphome`:
 `esphome/components/canopen/ota/`. can2mqtt side on its
-`dev` (0.2.13-b4). Tested over CAN on the nucleo. Not yet: removing the mapper's OTA. Move OTA out of `canopen_entities` into the `canopen` hub, as
+`dev` (0.2.13-b4). Tested over CAN on the nucleo, in use on the house's ESP32 nodes since 2026-11-22 (see "In use");
+the Zephyr stm32 nodes are still on the mapper's OTA. Not yet: removing the mapper's OTA. Move OTA out of `canopen_entities` into the `canopen` hub, as
 `ota: - platform: canopen`, on the standard program download objects of CiA 302-3 (`0x1F50` / `0x1F51` / `0x1F56` /
 `0x1F57`) instead of our manufacturer-specific `0x3000`. Context: [canopennode.md](canopennode.md) (the port, the
 upstream split), the current protocol in CLAUDE.md ("CAN OTA flow") and [ota.md](ota.md) (user docs).
@@ -234,8 +235,31 @@ After it: can2mqtt keeps both paths, the mapper's OTA goes (plan step 7).
   over 1 s, CRC-32 as the file's, MCUboot swap about 6 s, `safe_mode` confirmed the image. The first real upload, Zephyr only.
   Not yet: an interrupted upload, ESP32, ESP8266, a node moving from `0x3000`.
 
+## In use (ESP32 house nodes, since 2026-11-22)
+
+`zrodlana` `e9d9fca` (2026-11-22) switched `common/common_canopen_entities.yaml` from `platform: canopen_entities` to
+`platform: canopen`: dimmer1-5, node-c3-1 / -4 / -5 / -5-power-meter / -t1 / -t2, martin-c3 (ESP32, the hub copy
+from this repo). The Zephyr stm32 nodes (`common/stm32_zephyr_can_node.yaml`, stm32-can-node-1..9) and
+`stm32l4_blinking_led` (stm32l4-biuro-switch, node 127) keep `platform: canopen_entities` (`0x3000`).
+
+From can2mqtt 0.2.13-b7's log, 2026-11-29 (all five dimmers updated, some twice):
+- Moving from `0x3000` works as planned: dimmer3 (node 54) and dimmer5 (56) still ran the mapper's OTA, so their first
+  update went through `0x3000` (compressed, 201 KB on the wire for 320 KB); every later probe of them is "CiA 302-3".
+- Speed: about 3.25 KB/s (318-357 KB in 97-110 s). The compressed `0x3000` path took 56-60 s for the same image size:
+  about 3.5 KB/s on the wire, 5.5 KB/s of image. Dropping compression makes an ESP32 update about 1.7x slower.
+- HA progress comes from can2mqtt (it knows the file size), so it works although the node reports no percentage.
+- Interrupted upload and recovery, by accident: dimmer4 (55) at 11:29, after all 320,256 bytes were sent, the node
+  aborted the block end with `0x06070012` ("length of service parameter too high"), flash status `0x00000001` (still in
+  progress, no error: the abort came from CANopenNode, not from `ProgramDownload`). can2mqtt reported the failure; the
+  retry at 11:30 (stop, clear, the image again) went through and the image was verified and started. Cause not found:
+  CANopenNode sends that abort at the block end when it counted more bytes than the client indicated, so something
+  in that block was likely counted twice. Not seen in the other eight CiA 302-3 uploads that day.
+
 ## Open questions
 
 - Check the objects against CiA 302-3 v4.1.0 (see the table above).
 - Migration of existing nodes: an update from the mapper's `0x3000` OTA to a firmware with the hub OTA goes through
-  the old path once; can2mqtt picks the path per node, so nothing special is needed. Check on the nucleo.
+  the old path once; can2mqtt picks the path per node, so nothing special is needed. Seen working on ESP32 (dimmer3,
+  dimmer5, 2026-11-29, "In use"); not yet on Zephyr (the stm32 nodes, the nucleo).
+- The `0x06070012` abort at the block end on dimmer4 (2026-11-29, "In use"): one of nine uploads that day, recovered
+  by a retry.
