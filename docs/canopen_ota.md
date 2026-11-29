@@ -2,8 +2,11 @@
 
 Plan (2026-11-01). Hub side implemented 2026-11-02 on branch `canopen-full` of `~/repos/esphome`:
 `esphome/components/canopen/ota/`. can2mqtt side on its
-`dev` (0.2.13-b4). Tested over CAN on the nucleo, in use on the house's ESP32 nodes since 2026-11-22 (see "In use");
-the Zephyr stm32 nodes are still on the mapper's OTA. Not yet: removing the mapper's OTA. Move OTA out of `canopen_entities` into the `canopen` hub, as
+`dev` (0.2.13-b4). Tested over CAN on the nucleo, in use on the house's ESP32 nodes since 2026-11-22 (see "In use").
+2026-11-29: the hub was merged upstream without OTA (PRs 1-7), so this repo dropped its hub copy and the same
+`ProgramDownload` code became `canopen_entities`' own OTA platform (`components/canopen_entities/ota/`, namespace
+`canopen_entities`, `ota: - platform: canopen_entities`), replacing the mapper's `0x3000` OTA and miniz; it goes back
+to being the hub's once PR 8 is upstream. Move OTA out of `canopen_entities` into the `canopen` hub, as
 `ota: - platform: canopen`, on the standard program download objects of CiA 302-3 (`0x1F50` / `0x1F51` / `0x1F56` /
 `0x1F57`) instead of our manufacturer-specific `0x3000`. Context: [canopennode.md](canopennode.md) (the port, the
 upstream split), the current protocol in CLAUDE.md ("CAN OTA flow") and [ota.md](ota.md) (user docs).
@@ -256,6 +259,18 @@ From can2mqtt 0.2.13-b7's log, 2026-11-29 (all five dimmers updated, some twice)
   in that block was likely counted twice. Not seen in the other eight CiA 302-3 uploads that day.
   Likely a sub-block accepted twice after a sub-block timeout:
   [issues/sdo-block-download-duplicate-subblock.md](issues/sdo-block-download-duplicate-subblock.md).
+
+## Zephyr over CAN with `canopen_entities`' OTA (2026-11-29)
+
+Branch `feature/cia302-ota` (the OTA in `canopen_entities`, the hub from ESPHome dev `5ce3135d11` as an external
+component, esphomeplatformzephyr venv), `test/stm32l4_biuro_switch.yaml` on the nucleo (node 127, `sdo_block_size: 60`),
+can2mqtt 0.2.13-b7 from Home Assistant:
+1. From the old `0x3000` firmware: 121,138 B in 24.1 s through `0x3000`; after the reboot can2mqtt registered the node
+   as "CiA 302-3".
+2. 60 s later (image confirmed), a new build over 302-3: 121,139 B, block size 60, no retransmission, "image verified
+   and started" after 24 s, MCUboot swap and boot-up 9 s later (33.3 s in all).
+3. 68 s after that boot, NMT reset node (HA Restart button): the node came back with the new version, so `safe_mode`
+   had confirmed it and MCUboot kept it.
 
 ## Open questions
 

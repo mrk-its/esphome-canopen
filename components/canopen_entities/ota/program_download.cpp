@@ -6,11 +6,17 @@
 #include "esphome/core/application.h"
 #include "esphome/core/log.h"
 
-namespace esphome::canopen {
+namespace esphome::canopen_entities {
 
-ESPHOME_LOG_TAG(TAG, "canopen.ota");
+using canopen::OD_READ;
+using canopen::OD_READ_WRITE;
+using canopen::OD_WRITE;
+using canopen::OdResult;
+using canopen::OdStream;
 
-void ProgramDownload::set_canopen(CANopenComponent *hub) {
+ESPHOME_LOG_TAG(TAG, "canopen_entities.ota");
+
+void ProgramDownload::set_canopen(canopen::CANopenComponent *hub) {
   auto &od = hub->get_od();
   // a domain without storage: the handler takes it in chunks
   od.add_record(OD_PROGRAM_DATA, {{0, OD_READ, &this->programs_, 1}, {1, OD_WRITE, nullptr, 0}});
@@ -212,4 +218,4 @@ void ProgramDownload::fail_(ota::OTAResponseTypes error) {
 #endif
 }
 
-}  // namespace esphome::canopen
+}  // namespace esphome::canopen_entities

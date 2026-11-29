@@ -1,18 +1,20 @@
 # Migrating from the old component
 The old `canopen:` component of this repository (on [canopen-stack](https://github.com/mrk-its/canopen-stack)) is
-replaced by two, both shipped by this repository: the `canopen` component (the CANopen node on
-[CANopenNode](https://github.com/CANopenNode/CANopenNode), being contributed to ESPHome) and `canopen_entities`. The old component is still available from
+replaced by two: ESPHome's `canopen` component (the CANopen node on
+[CANopenNode](https://github.com/CANopenNode/CANopenNode), in ESPHome since 2026.12.0) and `canopen_entities` from this
+repository. The old component is still available from
 the `main` branch of this repository.
 
 The wire format is the same ([OBJECT_DICTIONARY.md](../OBJECT_DICTIONARY.md)): object dictionary layout, TPDO layout,
-OD writer and OTA. So:
+and OD writer. OTA moved to the standard CiA 302-3 program download objects, see
+[OTA over CAN](ota.md#nodes-with-the-old-ota-0x3000). So:
 * nodes on the old and the new component work together on one bus, and link to each other (`remote_nodes` reads both
   YAML formats);
 * can2mqtt handles both;
 * with the same `node_id` and entity `index` values the entities keep their identity in Home Assistant.
 
-A node can be moved to the new component with an OTA update over CAN (same upload protocol), as done on an ESP32-C3
-node. Keep a way to flash it over USB anyway, in case the new firmware doesn't come up.
+A node can be moved to the new component with an OTA update over CAN: can2mqtt updates it through the old OTA
+objects once, as done on the ESP32 house nodes. Keep a way to flash it over USB anyway, in case the new firmware doesn't come up.
 
 ## YAML
 ```yaml
@@ -35,7 +37,8 @@ ota:
 ```yaml
 # new
 external_components:
-  - source: github://mrk-its/esphome-canopen@canopen_entities   # canopen + canopen_entities
+  - source: github://mrk-its/esphome-canopen@canopen_entities
+    components: [canopen_entities]
 
 canopen:
   node_id: 0x10
@@ -51,7 +54,8 @@ ota:
   - platform: canopen_entities
 ```
 
-ESPHome `dev` (2026.11 and newer once released) is required, see [What you need](../README.md#what-you-need).
+ESPHome `dev` (2026.12.0 and newer once released) is required, or `canopen` from ESPHome `dev` as an external
+component, see [What you need](../README.md#what-you-need).
 
 ## Options
 | Old (`canopen:`) | New |

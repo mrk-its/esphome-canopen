@@ -1,9 +1,9 @@
 """Tests for components/canopen_entities (run: pytest test/).
 
 Codegen and validation go through the ESPHome CLI of the upstream venv (`esphome compile --only-generate`,
-`esphome config`), with the canopen hub from an upstream checkout (branch canopen-next) as a local external
-component. Paths: $ESPHOME_UPSTREAM_VENV (default ../esphome/venv), $ESPHOME_CANOPEN_HUB (default this repo's
-components/); the tests are skipped without them.
+`esphome config`), with the venv's own canopen hub (ESPHome dev), or another hub as a local external component
+($ESPHOME_CANOPEN_HUB: a components directory with canopen/). Venv: $ESPHOME_UPSTREAM_VENV (default
+../esphome/venv); the tests are skipped without it or without a full hub in it.
 """
 
 import importlib.util
@@ -20,25 +20,41 @@ import yaml
 REPO = Path(__file__).parent.parent
 MAPPER = REPO / "components" / "canopen_entities"
 VENV = Path(os.environ.get("ESPHOME_UPSTREAM_VENV", REPO.parent / "esphome" / "venv"))
-# the hub: this repo's copy (scripts/sync_hub.py), or another checkout's components directory
-HUB = Path(os.environ.get("ESPHOME_CANOPEN_HUB", REPO / "components"))
+# another hub (a components directory), or None: the venv's own
+HUB = Path(os.environ["ESPHOME_CANOPEN_HUB"]) if os.environ.get("ESPHOME_CANOPEN_HUB") else None
 ESPHOME = VENV / "bin" / "esphome"
+
+
+def _venv_hub() -> Path | None:
+    """The venv's esphome/components/canopen, if it has the full hub (request_pdos is from PR 6)."""
+    python = VENV / "bin" / "python"
+    if not python.is_file():
+        return None
+    code = "import esphome.components.canopen as c; print(c.__file__ if hasattr(c, 'request_pdos') else '')"
+    result = subprocess.run([str(python), "-c", code], capture_output=True, text=True, check=False)
+    path = result.stdout.strip()
+    return Path(path).parent if result.returncode == 0 and path else None
+
+
+HUB_DIR = HUB / "canopen" if HUB else _venv_hub()
 
 _spec = importlib.util.spec_from_file_location("mapper_layout", MAPPER / "layout.py")
 layout = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(layout)
 
 needs_esphome = pytest.mark.skipif(
-    not ESPHOME.is_file() or not (HUB / "canopen" / "__init__.py").is_file(),
-    reason=f"needs {ESPHOME} and the canopen hub in {HUB}",
+    not ESPHOME.is_file() or HUB_DIR is None or not (HUB_DIR / "__init__.py").is_file(),
+    reason=f"needs {ESPHOME} with the full canopen hub (or $ESPHOME_CANOPEN_HUB)",
 )
 
 NODE_ID = 0x7D
 
-BASE = f"""
-external_components:
+HUB_SOURCE = f"""
   - source: {{type: local, path: {HUB}}}
-    components: [canopen]
+    components: [canopen]""" if HUB else ""
+
+BASE = f"""
+external_components:{HUB_SOURCE}
   - source: {{type: local, path: {REPO / "components"}}}
     components: [canopen_entities, canopen_buttons]
 esphome:
@@ -655,11 +671,40 @@ def test_invalid_remote_logs(tmp_path: Path, extra: dict, remote_logs: dict, mes
 
 
 @needs_esphome
+def test_codegen_ota(tmp_path: Path) -> None:
+    """`ota: - platform: canopen_entities`: the CiA 302-3 program download objects, SDO block transfer."""
+    main_cpp, defines = generate(tmp_path, ENTITIES, {"ota": [{"platform": "canopen_entities"}]})
+    ota = re.search(r"new\((\w+)\) canopen_entities::CANopenOTAComponent\(\);", main_cpp).group(1)
+    assert f"{ota}->set_canopen(can_hub);" in main_cpp
+    assert f"{ota}->set_reboot(" not in main_cpp
+    # block transfer with the default download cap (the hub has no sdo_block_size)
+    assert "#define CANOPEN_SDO_BLOCK_SIZE 16" in defines
+    # the four records (subs 0 and 1) and two handlers are in the OD, sized at codegen
+    assert "#define USE_CANOPEN_OD_HANDLERS" in defines
+
+    main_cpp, _ = generate(tmp_path, ENTITIES, {"ota": [{"platform": "canopen_entities", "reboot": False}]})
+    assert re.search(r"->set_reboot\(false\);", main_cpp)
+
+
+@needs_esphome
+def test_ota_client_only_hub(tmp_path: Path) -> None:
+    """The program download objects are in the node's OD: a hub without node_id is refused."""
+    path = write_config(tmp_path, [], {"ota": [{"platform": "canopen_entities"}]})
+    config = json.loads(path.read_text(encoding="utf-8"))
+    del config["canopen"]["node_id"]
+    del config["canopen_entities"]
+    path.write_text(json.dumps(config, indent=1), encoding="utf-8")
+    result = run_esphome(tmp_path, "config")
+    assert result.returncode != 0
+    assert "ota canopen_entities needs a CANopen node: canopen can_hub has no node_id" in result.stdout + result.stderr
+
+
+@needs_esphome
 def test_partial_hub(tmp_path):
     """A hub without the later upstream PRs (here: PDOs and SDO block transfer removed from a copy) gives a clear
     error instead of an AttributeError."""
     hub = tmp_path / "hub"
-    shutil.copytree(HUB / "canopen", hub / "canopen", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(HUB_DIR, hub / "canopen", ignore=shutil.ignore_patterns("__pycache__"))
     init = hub / "canopen" / "__init__.py"
     source = init.read_text(encoding="utf-8")
     for old, new in (
@@ -671,14 +716,14 @@ def test_partial_hub(tmp_path):
     init.write_text(source, encoding="utf-8")
     path = write_config(tmp_path, [{"id": "temp", "index": 1, "tpdo": 0}])
     config = json.loads(path.read_text(encoding="utf-8"))
-    hub_source = next(e for e in config["external_components"] if e["components"] == ["canopen"])
-    hub_source["source"]["path"] = str(hub)
+    config["external_components"] = [e for e in config["external_components"] if e["components"] != ["canopen"]]
+    config["external_components"].insert(0, {"source": {"type": "local", "path": str(hub)}, "components": ["canopen"]})
     path.write_text(json.dumps(config, indent=1), encoding="utf-8")
     result = run_esphome(tmp_path, "config")
     assert result.returncode != 0
     output = result.stdout + result.stderr
     assert "lacks request_pdos, enable_sdo_block, CONF_SDO_BLOCK_SIZE" in output
-    assert "github://mrk-its/esphome-canopen" in output
+    assert "github://esphome/esphome@dev" in output
 
 
 @needs_esphome

@@ -208,6 +208,21 @@ build time. The hash is readable in the OD:
 |--------|----------|------------------|--------|:------:|-|
 | 0x3002 | 0x01     | TPDO layout hash | UINT32 | R      | FNV-1a 32 of the TPDO mappings: for each TPDO 0..7 its entry count followed by its 0x1A00+n entries, as little-endian UINT32 |
 
+## OTA
+
+Present only with `ota: - platform: canopen_entities` (see [OTA over CAN](docs/ota.md)): the program download
+objects of CiA 302-3, one program.
+
+| Index  | SubIndex | Object Name               | Type   | Access | Description |
+|--------|----------|---------------------------|--------|:------:|-|
+| 0x1F50 | 0x01     | Program data              | DOMAIN | W      | the image, by SDO block download; only after a clear |
+| 0x1F51 | 0x01     | Program control           | UINT8  | RW     | write: 0 stop, 1 start, 3 clear (only when stopped); read: 0 stopped, 1 running, 3 cleared |
+| 0x1F56 | 0x01     | Program identification    | UINT32 | R      | CRC-32 (zlib's) of the received image, 0 until it is complete |
+| 0x1F57 | 0x01     | Flash status              | UINT32 | R      | bit 0 in progress; bits 1..7 error (1 no valid program, 2 format unknown, 4 not cleared, 5 write error, 63 unspecified); bits 16..23 ESPHome's OTA response code |
+
+Sub 0 of each holds 1. Until 2026-11 the OTA used `0x3000` (`:1` command, `:2` size, `:3` MD5, `:4` image data,
+`:5` flags, bit 0 zlib); nodes on the old component (branch `main`) still do.
+
 ## Logs
 
 Present only with `remote_logs:` in the node config (see [Remote logging over CAN](docs/remote-logs.md)).

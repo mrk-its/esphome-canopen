@@ -7,10 +7,13 @@
 # (same board and partition layout as stm32l4_canopen.yaml, which has the hardware tests)
 
 external_components:
-  # the hub (a copy, scripts/sync_hub.py), canopen_entities and canopen_buttons, as on the house nodes; canbus from the
-  # esphomeplatformzephyr venv (its working tree has rx_capped(), see CLAUDE.md "Platform notes")
+  # the hub from ESPHome dev: the esphomeplatformzephyr venv has no canopen yet (it needs the working tree's
+  # CONF_HARDWARE_VERSION and canbus rx_capped(), see CLAUDE.md "Platform notes")
+  - source: github://esphome/esphome@dev
+    components: [canopen]
+  # canopen_entities and canopen_buttons, as on the house nodes
   - source: ../components
-    components: [canopen, canopen_entities, canopen_buttons]
+    components: [canopen_entities, canopen_buttons]
 
 esphome:
   name: stm32l4-biuro-switch

@@ -203,21 +203,21 @@ REMOTE_LOGS_SCHEMA = cv.Schema(
 ).extend(cv.COMPONENT_SCHEMA)
 
 
-# what canopen_entities needs from the hub beyond its first upstream PR: own PDOs and the OD sized at codegen (PR 6,
-# in ESPHome dev, not released yet), SDO block transfer (PR 7), the node check (require_node_id(), with the
-# SDO-client-only mode)
+# what canopen_entities needs from the hub beyond its first upstream PR: own PDOs and the OD sized at codegen (PR 6),
+# SDO block transfer (PR 7), the node check (require_node_id(), with the SDO-client-only mode). All in ESPHome dev
+# since 2026-11-29 (PR 7), first release 2026.12.0.
 HUB_REQUIRED = ("request_pdos", "request_od", "enable_sdo_block", "CONF_SDO_BLOCK_SIZE", "require_node_id")
-# this repo ships the full hub (components/canopen, a copy of mrk-its/esphome canopen-full)
-HUB_SOURCE = "github://mrk-its/esphome-canopen"
+# for an older ESPHome (or a fork without the full hub): the hub from ESPHome dev as an external component
+HUB_SOURCE = "github://esphome/esphome@dev"
 
 
 def validate_hub(config: ConfigType) -> ConfigType:
-    """A `canopen` hub with everything canopen_entities uses (ESPHome may ship a partial one while the PRs go in)."""
+    """A `canopen` hub with everything canopen_entities uses (older ESPHome releases have none or a partial one)."""
     if missing := [name for name in HUB_REQUIRED if not hasattr(canopen, name)]:
         raise cv.Invalid(
             f"this ESPHome's 'canopen' component lacks {', '.join(missing)}, which canopen_entities needs: "
-            f"take 'canopen' from esphome-canopen too (external_components: source: {HUB_SOURCE}, with "
-            "components: [canopen, canopen_entities] or without a components: filter)"
+            f"use ESPHome 2026.12.0 or newer, or take 'canopen' from ESPHome dev (external_components: "
+            f"source: {HUB_SOURCE}, components: [canopen])"
         )
     return config
 

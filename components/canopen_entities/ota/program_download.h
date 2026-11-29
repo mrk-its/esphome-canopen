@@ -5,7 +5,7 @@
 #include "esphome/core/component.h"
 #include "esphome/core/defines.h"
 
-namespace esphome::canopen {
+namespace esphome::canopen_entities {
 
 // CRC-32 (IEEE, the same as Python's zlib.crc32), a running value starting at 0. Bitwise: the data arrives at CAN
 // speed, so a table isn't worth its flash.
@@ -28,7 +28,7 @@ inline uint32_t crc32_update(uint32_t crc, const uint8_t *data, size_t len) {
 // The host writes stop, clear, the image, checks 0x1F57 and 0x1F56 (the node isn't told the expected CRC, so the check
 // is the host's), then writes start. On failure it writes stop. The application keeps running throughout: "stopped"
 // only describes the download, and no NMT state is required.
-class ProgramDownload : public ota::OTAComponent, public OdObject {
+class ProgramDownload : public ota::OTAComponent, public canopen::OdObject {
  public:
   static constexpr uint16_t OD_PROGRAM_DATA = 0x1F50;
   static constexpr uint16_t OD_PROGRAM_CONTROL = 0x1F51;
@@ -47,7 +47,7 @@ class ProgramDownload : public ota::OTAComponent, public OdObject {
   static constexpr uint8_t FLASH_UNSPECIFIED = 63;
 
   // adds the OD objects (from codegen, before the hub's setup)
-  void set_canopen(CANopenComponent *hub);
+  void set_canopen(canopen::CANopenComponent *hub);
   void set_reboot(bool reboot) { this->reboot_ = reboot; }
 
   void setup() override {
@@ -58,7 +58,7 @@ class ProgramDownload : public ota::OTAComponent, public OdObject {
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::LATE; }
 
-  OdResult od_write(OdStream stream, const void *buf, size_t count, size_t *done);
+  canopen::OdResult od_write(canopen::OdStream stream, const void *buf, size_t count, size_t *done);
 
  protected:
   enum Phase : uint8_t {
@@ -75,11 +75,11 @@ class ProgramDownload : public ota::OTAComponent, public OdObject {
   virtual ota::OTAResponseTypes backend_end() = 0;
   virtual void backend_abort() = 0;
 
-  OdResult control_write_(OdStream stream, const void *buf, size_t count, size_t *done);
-  OdResult stop_();
-  OdResult start_();
-  OdResult clear_();
-  OdResult data_write_(OdStream stream, const uint8_t *data, size_t count, size_t *done);
+  canopen::OdResult control_write_(canopen::OdStream stream, const void *buf, size_t count, size_t *done);
+  canopen::OdResult stop_();
+  canopen::OdResult start_();
+  canopen::OdResult clear_();
+  canopen::OdResult data_write_(canopen::OdStream stream, const uint8_t *data, size_t count, size_t *done);
   bool finishing_() const { return this->phase_ == PHASE_END_WAIT || this->phase_ == PHASE_REBOOT_WAIT; }
   void set_error_(uint8_t status, ota::OTAResponseTypes response);
   void fail_(ota::OTAResponseTypes error);
@@ -99,4 +99,4 @@ class ProgramDownload : public ota::OTAComponent, public OdObject {
   uint8_t control_{CONTROL_START};
 };
 
-}  // namespace esphome::canopen
+}  // namespace esphome::canopen_entities

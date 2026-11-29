@@ -28,8 +28,8 @@ each node ([TPDO layout](../OBJECT_DICTIONARY.md#tpdo-layout)).
 
 ## `canopen:` options
 The `canopen` component is documented on its own
-[page](https://github.com/mrk-its/esphome-docs/blob/canopen-full/src/content/docs/components/canopen.mdx) (a draft of
-its esphome.io page). The ones that matter for an entity node:
+[page](https://github.com/esphome/esphome.io/blob/next/src/content/docs/components/canopen.mdx) (its esphome.io
+page, on the `next` branch until ESPHome 2026.12.0). The ones that matter for an entity node:
 * `node_id` (Required, int, 1..127): the node id, unique on the bus.
 * `canbus_id` (Optional, id): the `canbus` to use, needed only with more than one bus.
 * `heartbeat_interval` (Optional, time, default=5s).

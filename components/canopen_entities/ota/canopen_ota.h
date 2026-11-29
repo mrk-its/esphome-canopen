@@ -3,9 +3,9 @@
 #include "esphome/components/ota/ota_backend_factory.h"
 #include "program_download.h"
 
-namespace esphome::canopen {
+namespace esphome::canopen_entities {
 
-// `ota: - platform: canopen`: program download (program_download.h) into the platform's OTA backend
+// `ota: - platform: canopen_entities`: program download (program_download.h) into the platform's OTA backend
 class CANopenOTAComponent final : public ProgramDownload {
  public:
   void setup() override {
@@ -26,4 +26,4 @@ class CANopenOTAComponent final : public ProgramDownload {
   ota::OTABackendPtr backend_;
 };
 
-}  // namespace esphome::canopen
+}  // namespace esphome::canopen_entities

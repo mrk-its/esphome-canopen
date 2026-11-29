@@ -7,9 +7,8 @@ home automation nodes that need no WiFi. Nodes can also control each other direc
 their logs over CAN.
 
 The CANopen node itself is the `canopen` component (CiA 301 on [CANopenNode](https://github.com/CANopenNode/CANopenNode)),
-which is being contributed to ESPHome. Until it is in an ESPHome release, this repository ships it too
-(`components/canopen`, a copy of the [mrk-its/esphome](https://github.com/mrk-its/esphome/tree/canopen-full) branch it
-is developed on), so one `external_components` entry brings both.
+which is part of ESPHome (in `dev` now, first released in 2026.12.0). This repository builds on it; it no longer ships
+a copy.
 
 > **Status:** `canopen_entities` replaces this repository's old `canopen` component (built on canopen-stack). It is
 > new: running on ESP32 (ESP32-C3, ESP-IDF) and STM32 hardware (ESPHome on Zephyr); ESP8266 builds compile but haven't
@@ -49,15 +48,15 @@ is developed on), so one `external_components` entry brings both.
 * [Remote logs](docs/remote-logs.md): read a node's log in can2mqtt, no serial cable needed
 * From the `canopen` component: heartbeat monitoring of other nodes (`heartbeat_clients`, `on_node_event`), NMT,
   emergency messages, an SDO client for lambdas, several nodes on one bus
-  ([`canopen` docs](https://github.com/mrk-its/esphome-docs/blob/canopen-full/src/content/docs/components/canopen.mdx))
+  ([`canopen` docs](https://github.com/esphome/esphome.io/blob/next/src/content/docs/components/canopen.mdx))
 * Runs on ESPHome for ESP32 and ESP8266, and on STM32 with ESPHome on Zephyr (`platform: zephyr`, from the
   [esphomeplatformzephyr](https://github.com/esphomeplatformzephyr/esphome) fork)
 
 ## What you need
 
-* **ESPHome `dev`** (or 2026.11 and newer, once released): the `canopen` component uses a `canbus` API that isn't in
-  ESPHome 2026.10 and older. On those the build fails with an error about `send_data`. The esphomeplatformzephyr fork
-  has it.
+* **ESPHome `dev`** (or 2026.12.0 and newer, once released), which has the full `canopen` component. On an older
+  ESPHome, or the esphomeplatformzephyr fork, take `canopen` from ESPHome `dev` as an external component (see
+  [Quick start](#quick-start)). The fork's own `canbus` must have `rx_capped()` (from ESPHome `dev`) for it.
 * **Nodes**: an ESP32 board (it has a [built-in CAN controller](https://esphome.io/components/canbus/esp32/) and
   needs only an external 3.3 V CAN transceiver such as SN65HVD230), an ESP8266 with an
   [MCP2515](https://esphome.io/components/canbus/mcp2515/) module, or an STM32 board running ESPHome on Zephyr
@@ -83,8 +82,11 @@ esp32:
     type: esp-idf
 
 external_components:
-  # canopen_entities, and the canopen component until it is in an ESPHome release
   - source: github://mrk-its/esphome-canopen@canopen_entities
+    components: [canopen_entities]
+  # only on ESPHome older than 2026.12.0: the canopen component from ESPHome dev
+  # - source: github://esphome/esphome@dev
+  #   components: [canopen]
 
 logger:
   logs:
@@ -145,9 +147,7 @@ A few rules:
 * `index` and `node_id` together identify the entity in Home Assistant. Don't renumber them after the node is in use.
 * TPDOs 0..6 are free to use; TPDO 7 is reserved for node-to-node commands (unless `od_writer: false` and `od_writer_mpdo: false`). Each TPDO
   holds 8 bytes. The build fails if the states don't fit, and it logs the computed layout.
-* The `canopen` component from this repository replaces ESPHome's own, also once ESPHome has one. To use ESPHome's
-  (when it is complete in your release), load only `components: [canopen_entities]` from here (plus
-  `canopen_buttons` if you use it); with an incomplete one `canopen_entities` reports what is missing.
+* Load `canopen_buttons` too (`components: [canopen_entities, canopen_buttons]`) if you use wall buttons.
 
 ## Documentation
 
@@ -158,7 +158,7 @@ A few rules:
 | [OTA over CAN](docs/ota.md) | firmware updates through can2mqtt, Zephyr / MCUboot |
 | [Remote logs](docs/remote-logs.md) | node logs over CAN (`remote_logs:`) |
 | [Migrating from the old component](docs/migration.md) | old `canopen:` options and where they went |
-| [`canopen` component](https://github.com/mrk-its/esphome-docs/blob/canopen-full/src/content/docs/components/canopen.mdx) | the CANopen node: heartbeats, NMT, SDO, PDOs (draft of its esphome.io page) |
+| [`canopen` component](https://github.com/esphome/esphome.io/blob/next/src/content/docs/components/canopen.mdx) | the CANopen node: heartbeats, NMT, SDO, PDOs (its esphome.io page, on the `next` branch until 2026.12.0) |
 | [Object Dictionary](OBJECT_DICTIONARY.md) | OD layout, entity types, TPDO layout, for integrators |
 | [Changelog](CHANGELOG.md) | |
 
@@ -167,9 +167,9 @@ A few rules:
 * **Nothing shows up in Home Assistant**: check that all nodes and the can2mqtt interface use the same bit rate,
   that the bus is terminated, and that MQTT discovery is enabled. can2mqtt logs a `node_id: .., device name: ..`
   line for every node it detects.
-* **Build fails with an error about `send_data`**: your ESPHome is too old, see [What you need](#what-you-need).
-* **`canopen` component lacks request_pdos, ...**: the `canopen` component of your ESPHome isn't complete yet; load
-  `canopen` from this repository too (drop the `components:` filter, or list `[canopen, canopen_entities]`).
+* **`canopen` component not found, or it lacks request_pdos, ...**: your ESPHome is older than 2026.12.0; take
+  `canopen` from ESPHome `dev` (`source: github://esphome/esphome@dev`, `components: [canopen]`), see
+  [What you need](#what-you-need).
 * **Node gets slow or drops frames**: at `DEBUG` the `canbus` component logs every received frame. Over a serial
   console that is slower than the bus, so set `logger: logs: canbus: INFO`.
 * **OTA over CAN is very slow (seconds per KB)**: frames of an SDO block are being lost: each loss costs a

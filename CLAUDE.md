@@ -1,9 +1,11 @@
 # esphome-canopen
 
 ESPHome external component `canopen_entities` (`components/canopen_entities`), exposing ESPHome entities over
-CANopen, plus CAN OTA and remote logs. It sits on the `canopen` hub (generic CiA 301 on CANopenNode, going upstream;
-developed in `../esphome`, branch `canopen-full`; this repo ships a generated copy in `components/canopen`, see
-"Layout"). The host side is
+CANopen, plus CAN OTA and remote logs. It sits on ESPHome's `canopen` hub (generic CiA 301 on CANopenNode, upstream
+in ESPHome `dev` since PR 7, 2026-11-29, first release 2026.12.0; developed further in `../esphome`, branch
+`canopen-full`). This repo no longer ships a copy of the hub (dropped 2026-11-29): on the esphomeplatformzephyr fork,
+which has no hub yet, the configs take it from ESPHome dev (`external_components: source: github://esphome/esphome@dev,
+components: [canopen]`, see "Platform notes"). The host side is
 [can2mqtt](https://github.com/mrk-its/can2mqtt) (MQTT/Home Assistant bridge, also the OTA uploader).
 OD layout for entities: see OBJECT_DICTIONARY.md.
 The old component (on canopen-stack) is only on `main` (there as `components/canopen`; replaced on branch
@@ -11,7 +13,8 @@ The old component (on canopen-stack) is only on `main` (there as `components/can
 User docs: README.md is the overview / quick start only; the option reference lives in `docs/configuration.md`,
 `docs/linking-nodes.md`, `docs/ota.md`, `docs/remote-logs.md`, old -> new in `docs/migration.md`. Document new options
 there. The hub's own options are documented in esphome-docs (`../esphome-docs`, branch `canopen-full`); the user
-docs link its `canopen.mdx` on GitHub. Users load both components from this repo (one `external_components` entry).
+docs link its `canopen.mdx` on GitHub (esphome/esphome.io, `next`). Users load `canopen_entities` (and `canopen_buttons`)
+from this repo; `canopen` is ESPHome's own, or from ESPHome dev on older releases / the fork.
 Port to CANopenNode (replacing canopen-stack), in progress: plan and handoff state in `docs/canopennode.md`,
 current step in `docs/device_api_canopennode.md` (step 1: `docs/minimal_canopennode.md`, done; step 3:
 `docs/sdo_server_canopennode.md`). Upstream PRs 1-3 as built and tested: `docs/upstream_prs_1-3.md`. Hub PRs 7+
@@ -28,7 +31,7 @@ loopback. PR 1 (esphome/esphome#22410, cut on `canopen-pr1-sdo-client`) is **mer
 squash `206bb68485`); its docs PR esphome/esphome.io#8059 is merged too (2026-11-25, squash `d3f9241e3` on `next`). `canopen-full` in `../esphome` is rebuilt
 on `upstream/dev` (`db3a477845`, PR 7's squash) as one commit "PR 8 (OTA) and CANopenNode 4.1.0-esphome.3 on top of PR 7
 (to be split)" (`d9fdfe9e41`, 2026-11-29; `git diff upstream/dev canopen-full` = PR 8 + the 4.1.0-esphome.3 switch); the
-history before is `canopen-full-backup7` (older: `-backup6` ... `-backup2`), both pushed; the hub copy here is synced to it. PR 2 (esphome/esphome#23266, cut on
+history before is `canopen-full-backup7` (older: `-backup6` ... `-backup2`), both pushed. PR 2 (esphome/esphome#23266, cut on
 `canopen-pr2-frames`) is **merged upstream** (2026-11-25, squash `29f8ea8e39`, identical to the cut head
 `79dc2e5ede`); its docs PR esphome/esphome.io#8243 is merged too (2026-11-25, squash `67bb87134` on `next`, with a
 paragraph by bdraco on the frame listener's callback and `context`). PR 3 (the node core + loopback,
@@ -54,17 +57,17 @@ The MCP2515 TX order fix esphome/esphome#23513 (bdraco's TXB2-down rework) is me
 (esphome-libs/CANopenNode#3: SDO buffer from the block size) is released and pinned on `canopen-full` (since `0b8c200851`), not upstream yet. The cut's history and test
 results: `docs/canopennode.md`, "PR 1 as cut". Fixes go to `canopen-full` first, then into the open PR's cut. Before work in `../esphome` or `../esphome-docs`, read their AGENTS.md / CLAUDE.md
 (conventions, `node script/lint.mjs` for the docs).
-OTA in the hub on CiA 302-3 program download objects (`0x1F50`/`0x1F51`/`0x1F56`/`0x1F57`) instead of the mapper's `0x3000`:
-`docs/canopen_ota.md`. Implemented on `canopen-full` and in can2mqtt `dev` (0.2.13-b7 in the house). In use on the
-house's ESP32 nodes (`zrodlana` `common/common_canopen_entities.yaml`: dimmer1-5, node-c3-*, martin-c3) since
-2026-11-22; the Zephyr stm32 nodes (`common/stm32_zephyr_can_node.yaml`, stm32-can-node-1..9) and
-`stm32l4_blinking_led` still use the mapper's `0x3000` OTA, which stays until they move. OTA is PR 8 of the current split
-(`canopen_ota.md`, "Upstream", calls it PR 7).
+OTA on CiA 302-3 program download objects (`0x1F50`/`0x1F51`/`0x1F56`/`0x1F57`): `docs/canopen_ota.md`. Developed in
+the hub on `canopen-full` (`ota: - platform: canopen`, PR 8 of the current split, `canopen_ota.md` "Upstream" calls it
+PR 7, not upstream yet); since 2026-11-29 the same code is `canopen_entities`' own OTA platform
+(`components/canopen_entities/ota/`, replacing the old `0x3000` OTA and miniz), until PR 8 is in ESPHome. can2mqtt
+`dev` (0.2.13-b7 in the house) picks `0x3000` or 302-3 per node. The house's ESP32 nodes used the hub's version since
+2026-11-22.
 
 ## Workflow
 - Always do new features and fixes on a `feature/<short-name>` branch (created from the current branch,
   usually `dev`), never directly on `dev` or `main`.
-- Exception: the CANopenNode port (`canopen_entities` + the hub copy) lives on branch `canopen_entities` (no
+- Exception: the CANopenNode port (`canopen_entities`) lives on branch `canopen_entities` (no
   `feature/` prefix, renamed from `feature/entity-mapper` 2026-11-01); its steps go straight onto it. The user docs
   load the component from `@canopen_entities` until it's merged.
 
@@ -95,38 +98,37 @@ house's ESP32 nodes (`zrodlana` `common/common_canopen_entities.yaml`: dimmer1-5
   (`require_domain()`, `require_od_writer()`, `cmd()`), request remote state slots (`state_marker()`, slot number via
   `remote_state_slot()`), send commands (`send_command_()`) and read slots (`remote_state_()`). Keep it stable.
 - `log_buffer.*` / `remote_logs.*`: remote logs, see "Remote logs".
-- `ota/`: the `ota: - platform: canopen_entities` component, OD `0x3000`, wraps the platform's
-  `esphome::ota::make_ota_backend()`; optional zlib (miniz) decompression. Replaced by the hub's CiA 302-3 OTA
-  (`docs/canopen_ota.md`) on the ESP32 nodes; still used by the Zephyr stm32 nodes.
+- `ota/`: the `ota: - platform: canopen_entities` component, see "CAN OTA flow". `program_download.*` and
+  `canopen_ota.h` are the hub's `ota/` of `canopen-full` in the `canopen_entities` namespace (log tag
+  `canopen_entities.ota`): keep them in step with it (its unit test `tests/components/canopen/ota/` in `../esphome`
+  covers the state machine) until PR 8 is upstream, then drop this platform for the hub's.
 `components/canopen_buttons/`: wall buttons on top of canopen_entities' `RemoteTarget`; `lights:` = `LightButton`
 (`light_button.*`): short press toggles, hold ramps the brightness (was `canopen_entities: light_buttons:` until
 2026-11-21, that key now fails with a pointer); `covers:` = `CoverButton` (`cover_button.*`): open / close buttons,
 the cover moves while held, last press wins, the stop goes out twice. New button kinds go here, not into
 canopen_entities.
-`components/canopen/`: **a generated copy of the hub, never edit it here.** The hub is developed and tested in
-`../esphome` (branch `canopen-full`, pushed to mrk-its/esphome), from where the upstream PRs are cut.
-`scripts/sync_hub.py` copies `esphome/components/canopen` from a commit (`--ref`, default `canopen-full`) and writes
-`components/canopen/SYNCED_FROM` (commit, digest); `test/test_hub_copy.py` fails if the copy was edited, differs from
-that commit, or was synced with `--worktree` (the fork's uncommitted state, for a hardware test of hub changes before
-committing them). After hub changes: commit in the fork, `scripts/sync_hub.py`, commit here. Delete the copy once the
-full hub is in an ESPHome release. CANopenNode is pinned in the hub (`CANOPENNODE_SOURCE` in its `__init__.py`, a commit
-of the fork's `esphome` branch: `library.json` (upstream PR #664), the SDO block size patch and the port header
-`CO_driver_target.h` (in the fork since 2026-11-01, for clang-tidy); pin the commit, not the branch; bump it after
-pushing the fork, in both places: `CANOPENNODE_SOURCE` and the CANopenNode line of `platformio.ini` `lib_deps_base` in
-`../esphome` (the clang-tidy setup, on `canopen-full`); for a local CANopenNode checkout, point the version at it
-temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used it).
+The hub (`canopen`) is ESPHome's (`../esphome`, branch `canopen-full` for work not upstream yet: OTA, the
+CANopenNode 4.1.0-esphome.3 pin, esphome/esphome#23523). CANopenNode is pinned there (`CANOPENNODE_VERSION` in its
+`__init__.py` and the CANopenNode line of `platformio.ini`, a release of esphome-libs/CANopenNode). Upstream `dev` pins
+4.1.0-esphome.2: a fixed 900-byte SDO server buffer, so no cap on the remote logs upload block size there.
 
 ## CAN OTA flow
-- OD 0x3000: `:1` ctrl, `:2` size, `:3` MD5 (16 bytes), `:4` image data (SDO block download), `:5` flags
-  (bit 0 = node expects zlib-compressed data).
-- can2mqtt `firmware_upload()` writes size, MD5 (of the uncompressed image), then the image with block
-  transfer, compressing only if flag bit 0 is set.
-- One `OdObject` handler (`ota/ota.cpp`): the first chunk of `:4` -> `ota->begin(size)` (size from `:2`), every chunk
-  -> `ota->write()`, the last one (a domain's stream size is 0 until the last chunk: CANopenNode doesn't pass the
-  client's indicated size) sets the MD5. Backend `end()` and the reboot are deferred to `loop()` (~1 s each) because on
-  some platforms `backend->end()` reboots immediately and the SDO block transfer must finish first.
+- CiA 302-3 program download, one program (`ota/program_download.h` has the object table): `0x1F50:1` program data
+  (domain, SDO block download), `0x1F51:1` control (0 stop, 1 start, 3 clear), `0x1F56:1` CRC-32 of the received image,
+  `0x1F57:1` flash status (bit 0 in progress, bits 1-7 the CiA error, bits 16-23 `OTAResponseTypes`).
+- can2mqtt `program_download.py`: stop, clear, the image, check `0x1F57` and `0x1F56` against the file's CRC-32, start.
+  The node gets no size and no MD5 (`backend->begin(0)`; every backend takes 0 as "unknown"), so the image check is the
+  host's; uncompressed. can2mqtt keeps the `0x3000` path (`firmware_upload()`, MD5, zlib) for nodes on older firmware
+  and the old component, chosen per node at registration (`0x1F51` present or not).
+- `ProgramDownload` (`OdObject` on `0x1F50` / `0x1F51`): clear -> `backend_begin()`, every chunk -> `backend_write()`
+  and the CRC, the last one (a domain's stream size is 0 until the last chunk: CANopenNode doesn't pass the client's
+  indicated size) -> `PHASE_DOWNLOADED`. Start defers backend `end()` and the reboot to `loop()` (~1 s each) because
+  on some platforms `backend->end()` reboots immediately and the SDO reply must go out first. A new transfer after a
+  partial one needs stop + clear.
 - The SDO block size the node announces is the hub's `sdo_block_size` (`DEFAULT_SDO_BLOCK_SIZE` 16 if unset). The node
   decides it, not can2mqtt (canopen-asyncio follows the server's blksize).
+- Old `0x3000` OTA (until 2026-11-29, still on branch `main` / the old component): `:1` ctrl, `:2` size, `:3` MD5,
+  `:4` image data, `:5` flags (bit 0 zlib); `OBJECT_DICTIONARY.md` "OTA".
 
 ## Remote logs
 - Spec: `docs/can-logs-plan.md`. Host polls (Log Pending `0x3100:2`, then uploads Log Data `:1`), writes Log Level
@@ -156,18 +158,20 @@ temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used
   as the esphomeplatformzephyr fork. Fork-only APIs (e.g. `SWAP_METHOD_SCHEMA`,
   `esphome.components.zephyr.mcuboot`) are imported in `try/except ImportError` or lazily; use
   `getattr(CORE, "is_zephyr", False)` / `is_stm32`.
-- The hub targets ESPHome `dev`, which the esphomeplatformzephyr fork lags behind: its working tree in
-  `../esphomeplatformzephyr` carries two uncommitted additions the hub copy needs (2026-11-25, until `dev` is merged
-  into the fork): `CONF_HARDWARE_VERSION` in `esphome/components/const/__init__.py` (#23300) and
+- The hub targets ESPHome `dev`, which the esphomeplatformzephyr fork lags behind (no `canopen` at all yet). Fork
+  builds take the hub from ESPHome dev as an external component (only that directory; core, codegen, `canbus` etc.
+  stay the fork's), so the fork's working tree in `../esphomeplatformzephyr` carries two uncommitted additions the hub
+  needs (2026-11-25, until `dev` is merged into the fork): `CONF_HARDWARE_VERSION` in `esphome/components/const/__init__.py` (#23300) and
   `bool rx_capped() const { return false; }` in `esphome/components/canbus/canbus.h` (PR 1's `canbus` API). The zrodlana
   venv is an editable install of that tree. Keep them when switching branches there.
-- `OTA_COMPRESSION` is off on stm32 and `platform: zephyr` (miniz inflate needs ~43 KB of heap).
 - `platform: zephyr` (esphomeplatformzephyr fork):
   - OTA needs `zephyr: advanced: bootloader: mcuboot` and a slot0/slot1 partition layout. The backend
-    (`ota_backend_zephyr.cpp`) writes slot1, checks MD5, `boot_request_upgrade(BOOT_UPGRADE_TEST)`;
+    (`ota_backend_zephyr.cpp`) writes slot1, checks MD5 if one was set (the 302-3 OTA sets none),
+    `boot_request_upgrade(BOOT_UPGRADE_TEST)`;
     `safe_mode` confirms the image after 60 s of uptime, otherwise MCUboot rolls back.
   - The OTA payload must be `.esphome/build/<node>/.west_build/zephyr/zephyr/zephyr.signed.bin`
-    (starts with MCUboot magic `3d b8 f3 96`). `ota/ota.cpp` rejects other images on the first chunk.
+    (starts with MCUboot magic `3d b8 f3 96`). `ota/program_download.cpp` rejects other images on the first chunk
+    (`USE_OTA_MCUBOOT`).
   - `swap_method:` on the `canopen_entities` OTA platform is passed to `apply_swap_method()`.
   - The hub's `-DCO_CONFIG_*` flags only reach CANopenNode with esphomeplatformzephyr PR #196 (project build flags
     for converted libraries). Without it the library uses the port header's defaults while the app uses the
@@ -181,9 +185,9 @@ temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used
 ## Testing
 - `pytest test/`: Python tests, plus `test/test_logs.py`, which builds `test/logs/log_buffer_test.cpp` against
   `components/canopen_entities/log_buffer.cpp` with stub headers (`test/logs/stubs/`) and runs it (ASan/UBSan if
-  available). `test/test_canopen_entities.py` runs codegen / validation through the upstream venv with the hub copy
-  in `components/` (`$ESPHOME_UPSTREAM_VENV`, `$ESPHOME_CANOPEN_HUB` for another hub; skipped without the venv).
-  `test/test_hub_copy.py` checks the hub copy (see "Layout"; `$ESPHOME_FORK`, default `../esphome`). `test/remote_node.yaml`
+  available). `test/test_canopen_entities.py` runs codegen / validation through the upstream venv with its own hub
+  (`$ESPHOME_UPSTREAM_VENV`, `$ESPHOME_CANOPEN_HUB` for another hub, a components directory; skipped without the venv
+  or a full hub in it: update `../esphome`). `test/remote_node.yaml`
   is a node in the old component's format, the fixture of `test_mapper_remote.py`. pytest is in the
   esphomeplatformzephyr venv and the upstream venv.
 - The hub's own tests are in `../esphome`: `script/cpp_unit_test.py canopen`,
@@ -196,12 +200,12 @@ temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used
   so the hub may use APIs newer than the last release (e.g. `canbus::send_data(..., data, len)`, in `dev` but not in
   2026.9.x).
 - Build checks: `test/esp8266_mapper.yaml` (upstream venv, d1_mini + mcp2515), `test/stm32l4_canopen.yaml`,
-  `test/stm32l4_biuro_switch.yaml`, `test/stm32l4_loopback.yaml` (fork venv, nucleo_l476rg), all with the hub copy
-  from `../components` (`scripts/sync_hub.py --worktree` to try uncommitted hub changes).
+  `test/stm32l4_biuro_switch.yaml`, `test/stm32l4_loopback.yaml` (fork venv, nucleo_l476rg, the hub from
+  `github://esphome/esphome@dev`; for uncommitted hub changes point that entry at `../../esphome/esphome/components`).
 - Config validation without building: `esphome config <yaml>`, against both upstream ESPHome (the venv above) and
   the esphomeplatformzephyr venv, when touching Python schema code.
-- CI (`.github/workflows/test.yml`): pytest only (codegen tests skipped, the hub copy checked against `SYNCED_FROM`).
-  No build job yet; it would need ESPHome `dev`.
+- CI (`.github/workflows/test.yml`): pytest only (codegen tests skipped). No build job yet; it would need ESPHome
+  `dev` (or 2026.12.0).
 
 ## Debugging CAN OTA
 - Serial log 115200: `Received N kB (P%)` every KB; measure speed from its timestamps.

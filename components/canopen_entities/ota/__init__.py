@@ -1,9 +1,13 @@
-"""`ota: - platform: canopen_entities`: CAN OTA through OD 0x3000 (can2mqtt's firmware upload).
+"""`ota: - platform: canopen_entities`: firmware download over CAN on the program download objects of CiA 302-3.
 
-Needs SDO block transfer in the hub: the hub's `sdo_block_size`, or DEFAULT_SDO_BLOCK_SIZE when it isn't set.
+0x1F50 program data, 0x1F51 program control, 0x1F56 program identification (CRC32), 0x1F57 flash status. The hub's
+`ota: - platform: canopen` of `canopen-full` (upstream PR 8, not merged yet), here until it is in ESPHome: the C++ is
+the same code in this namespace. can2mqtt's `program_download.py` is the client. Only built with this platform.
 """
 
+from collections.abc import Callable
 import logging
+from typing import Any
 
 import esphome.codegen as cg
 from esphome.components import canopen
@@ -22,28 +26,39 @@ DEPENDENCIES = ["canopen"]
 _LOGGER = logging.getLogger(__name__)
 
 CONF_REBOOT = "reboot"
+# the entries ProgramDownload::set_canopen() adds: 0x1F50 / 0x1F51 / 0x1F56 / 0x1F57, each subs 0 and 1, handlers
+# on 0x1F50 and 0x1F51
+_OD_RECORDS = 4
+_OD_RECORD_SUBS = 2 * _OD_RECORDS
+_OD_HANDLERS = 2
 
-# MCUboot swap method (platform: zephyr of the esphomeplatformzephyr fork only)
+# MCUboot swap method (Zephyr builds of the esphomeplatformzephyr fork only)
 try:
     from esphome.components.ota import SWAP_METHOD_SCHEMA
 except ImportError:
     SWAP_METHOD_SCHEMA = {}
 
-CanopenOTAComponent = ns.class_("CanopenOTAComponent", OTAComponent)
+CANopenOTAComponent = ns.class_("CANopenOTAComponent", OTAComponent)
 
 
 def _is_zephyr() -> bool:
     """Zephyr builds of the fork: `using_toolchain_zephyr`, or `using_zephyr_rtos` / `is_zephyr` on older branches."""
-    return any(getattr(CORE, name, False) for name in ("using_toolchain_zephyr", "using_zephyr_rtos", "is_zephyr"))
+    return any(
+        getattr(CORE, name, False)
+        for name in ("using_toolchain_zephyr", "using_zephyr_rtos", "is_zephyr")
+    )
 
 
-def _mcuboot():
+def _mcuboot() -> tuple[Callable[[ConfigType], ConfigType], Callable[..., Any]]:
     """The fork's swap method helpers: exported by `esphome.components.zephyr` (framework-zephyr branch), or in
     `esphome.components.zephyr.mcuboot` (older branches). Deferred: esphome.components.zephyr is heavy."""
     try:
         from esphome.components.zephyr import apply_swap_method, validate_swap_method
     except ImportError:
-        from esphome.components.zephyr.mcuboot import apply_swap_method, validate_swap_method
+        from esphome.components.zephyr.mcuboot import (
+            apply_swap_method,
+            validate_swap_method,
+        )
     return validate_swap_method, apply_swap_method
 
 
@@ -56,9 +71,9 @@ def _validate_swap_method(config: ConfigType) -> ConfigType:
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
-            cv.GenerateID(): cv.declare_id(CanopenOTAComponent),
+            cv.GenerateID(): cv.declare_id(CANopenOTAComponent),
             cv.GenerateID(canopen.CONF_CANOPEN_ID): cv.use_id(canopen.CANopenComponent),
-            # reboot into the new image after the update
+            # reboot into the new image when the program is started
             cv.Optional(CONF_REBOOT, default=True): cv.boolean,
             **SWAP_METHOD_SCHEMA,
         }
@@ -71,7 +86,9 @@ CONFIG_SCHEMA = cv.All(
 
 def _final_validate(config: ConfigType) -> ConfigType:
     """On Zephyr the backend installs a test upgrade, which MCUboot keeps only once the image is confirmed, and
-    safe_mode is what confirms it (after a good boot): without it every update is rolled back at the next reset."""
+    safe_mode is what confirms it: without it every update is rolled back at the next reset."""
+    # the program download objects are in the node's OD
+    canopen.require_node_id(config[canopen.CONF_CANOPEN_ID], "ota canopen_entities")
     safe_mode = fv.full_config.get().get("safe_mode") or {}
     if _is_zephyr() and safe_mode.get(CONF_DISABLED, False):
         _LOGGER.warning(
@@ -84,29 +101,20 @@ def _final_validate(config: ConfigType) -> ConfigType:
 FINAL_VALIDATE_SCHEMA = _final_validate
 
 
-def _compression() -> bool:
-    """zlib (miniz) inflate needs ~43 KB of heap: not on stm32 / zephyr."""
-    return not (_is_zephyr() or getattr(CORE, "is_stm32", False))
-
-
-def FILTER_SOURCE_FILES() -> list[str]:
-    """miniz only with compression (it doesn't build on zephyr: no utime())."""
-    return [] if _compression() else ["miniz.c"]
-
-
 async def to_code(config: ConfigType) -> None:
     var = cg.new_Pvariable(config[CONF_ID])
     await ota_to_code(var, config)
     await cg.register_component(var, config)
 
     hub = await cg.get_variable(config[canopen.CONF_CANOPEN_ID])
+    # the hub's sdo_block_size, or DEFAULT_SDO_BLOCK_SIZE
     enable_sdo_block(config[canopen.CONF_CANOPEN_ID])
-    # 0x3000 (CanopenOTAComponent::set_canopen()): sub 0 and subs 1..5, with a handler
     canopen.request_od(
-        config[canopen.CONF_CANOPEN_ID], records=1, record_subs=6, handlers=1
+        config[canopen.CONF_CANOPEN_ID],
+        records=_OD_RECORDS,
+        record_subs=_OD_RECORD_SUBS,
+        handlers=_OD_HANDLERS,
     )
-    if _compression():
-        cg.add_define("OTA_COMPRESSION")
     cg.add(var.set_canopen(hub))
     if not config[CONF_REBOOT]:
         cg.add(var.set_reboot(False))

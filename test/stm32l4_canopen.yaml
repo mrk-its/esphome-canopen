@@ -3,9 +3,12 @@ external_components:
   #   components: [ds248x]
   # - source: github://mrk-its/esphome-canopen
   # - source: ../components
-  # the hub (a copy, scripts/sync_hub.py) and canopen_entities
+  # the hub from ESPHome dev: the esphomeplatformzephyr venv has no canopen yet (it needs the working tree's
+  # CONF_HARDWARE_VERSION and canbus rx_capped(), see CLAUDE.md "Platform notes")
+  - source: github://esphome/esphome@dev
+    components: [canopen]
   - source: ../components
-    components: [canopen, canopen_entities]
+    components: [canopen_entities]
   # profile API hardware test (canopen_test_profile below)
   - source: external
 
