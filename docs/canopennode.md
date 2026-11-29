@@ -50,8 +50,18 @@ Where to continue (2026-11-28):
   apply (dev's lines plus PRs 6-8's `CO_CONFIG_SDO_SRV*` / `CRC16` / `PDO` / `STORAGE`, `USE_CANOPEN_PDO`,
   `CANOPEN_SDO_BLOCK_SIZE`); 188 C++ + 58 Python tests pass. PR 6 rebased onto the squash (`00cab98b8a`, clean;
   168 C++ + 52 Python tests). Hub synced here.
-  PR 6 (own PDOs + store / restore) cut on `canopen-pr6-pdo-storage`, stacked on PR 5, pushed, not opened yet
-  ("PR 6 as cut").
+  PR 6 (own PDOs + store / restore, esphome/esphome#23460) is **merged upstream** (2026-11-29 03:06, squash
+  `801d7d2dc3`, canopen tree identical to the cut head `1050d3680f` with bdraco's 13 commits: OD, PDO table and node
+  events sized at codegen, `request_pdos()` / `request_od()` instead of `enable_pdo()`, see "PR 6 as cut").
+  `canopen-full` rebuilt on it as `832399bed4` "[canopen] PRs 7-8 on top of PR 6 (to be split)" (the history before
+  is `canopen-full-backup6` = `5387acc2e1`): a 3-way apply of `git diff 0cbc8973f2 canopen-full` (the old cut head
+  vs `canopen-full` = exactly PRs 7-8) onto the squash; conflicts only in `__init__.py` (`enable_sdo_block()` kept
+  next to `_enable_pdo()`), the `canopen.h` class comment and the tests' imports / `override_manifest()`. The OTA
+  platform now declares its objects: `request_od(records=4, record_subs=8, handlers=2)` (asserted in
+  `test_ota_codegen`). 207 C++ + 65 Python tests pass. **Not synced here yet:** `canopen_entities` still calls
+  `canopen.enable_pdo()` and adds OD entries without `request_od()` (entity records, remote state slots, 0x2001 /
+  0x3001 / 0x3002, remote logs, its OTA): port it to `request_pdos(hub, rpdos=len(plan), tpdos=8)` and `request_od()`
+  counts from codegen first.
 - **Mapper:** open points at the end of "Hub for the entity mapper"; sizes vs the old component in "Size comparison".
 - **Repo layout** (2026-11-01, `canopen_entities`): `components/` holds only `canopen_entities` (moved from
   `components_next`); the old component (`components/canopen`, canopen-stack) and `components_next/canopen` (a stale
@@ -1465,6 +1475,15 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   refuses other orders); no reboot; NMT pre-operational optional but the usual way to change several PDOs coherently
   (no PDOs run there; TPDOs sent once on start); persistence only with `storage=True` ("save" 0x1010, "load" 0x1011
   applies after a reset); no SYNC types, whole-byte mappings only.
+
+- **Merged (2026-11-29 03:06, squash `801d7d2dc3`):** the canopen tree is the cut head `1050d3680f` (mrk-its), with
+  bdraco's 13 commits on top of ours: one PDO table and preference per hub, exact-size static tables sized at codegen
+  (`OdTable<vars, arrays, records, record_subs, handlers>`, `cg.static_buffer()`), `request_pdos(hub_id, rpdos=,
+  tpdos=, storage=)` and `request_od(hub_id, vars=, arrays=, records=, record_subs=, handlers=)` (summed per hub;
+  `enable_pdo()` is gone, `_enable_pdo()` is internal), `CO_CONFIG_PDO` per direction from the FINAL job, handlers
+  only attached to a complete OD, no TPDO requests after a failed setup. The developer docs
+  esphome/developers.esphome.io#382 (the hub's page with the "PDOs" section) are **merged** too, with bdraco's
+  commits on `request_pdos()` / `request_od()` (head `79ec3c2e5`).
 
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):

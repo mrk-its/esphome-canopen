@@ -26,9 +26,11 @@ Current split (2026-11-05, "SDO client only first", 8 PRs): PR 1 = the hub witho
 `sdo_read` / `sdo_write`), PR 2 raw frames + heartbeat / EMCY triggers, PR 3 the node core (`USE_CANOPEN_NODE`) +
 loopback. PR 1 (esphome/esphome#22410, cut on `canopen-pr1-sdo-client`) is **merged upstream** (2026-11-24,
 squash `206bb68485`); its docs PR esphome/esphome.io#8059 is merged too (2026-11-25, squash `d3f9241e3` on `next`). `canopen-full` in `../esphome` is rebuilt
-on `upstream/dev` (`6af9264c3e`, PR 5's squash) as one commit "PRs 6-8 on top of PR 5 (to be split)" (`3cfc018dd5`,
-2026-11-28; `git diff upstream/dev canopen-full` = PRs 6-8); the history before is `canopen-full-backup5` (pushed;
-older: `canopen-full-backup4`, `-backup3`, `-backup2`). PR 2 (esphome/esphome#23266, cut on
+on `upstream/dev` (`801d7d2dc3`, PR 6's squash) as one commit "PRs 7-8 on top of PR 6 (to be split)" (`832399bed4`,
+2026-11-29; `git diff upstream/dev canopen-full` = PRs 7-8); the history before is `canopen-full-backup6` (older:
+`canopen-full-backup5`, `-backup4`, `-backup3`, `-backup2`). The hub copy here is not synced to it yet:
+`canopen_entities` first needs porting to PR 6's `request_pdos()` / `request_od()` (`enable_pdo()` is gone, the OD is
+sized at codegen). PR 2 (esphome/esphome#23266, cut on
 `canopen-pr2-frames`) is **merged upstream** (2026-11-25, squash `29f8ea8e39`, identical to the cut head
 `79dc2e5ede`); its docs PR esphome/esphome.io#8243 is merged too (2026-11-25, squash `67bb87134` on `next`, with a
 paragraph by bdraco on the frame listener's callback and `context`). PR 3 (the node core + loopback,
@@ -44,11 +46,10 @@ answered: 2 fixed, 1 documented, 1 kept, the queue compiled only with two or mor
 `29cf55e68`, rebased on `next` `b8edc4861`; opened 2026-11-27, linked in #23327's description; Copilot's 5 comments fixed)
 (`docs/canopennode.md`, "PR 4 as cut", with the open steps). PR 5 (OD handler API + profile API, esphome/esphome#23440, cut on `canopen-pr5-od-profile`, head `29efc8a475` with
 bdraco's commits) is **merged upstream** (2026-11-28, squash `6af9264c3e`, same canopen tree as the cut head); its
-developer docs esphome/developers.esphome.io#382 (the hub's API page, branch `canopen-hub` `608eaad`) are still open
-(`docs/canopennode.md`, "PR 5 as cut"). PR 6 (own PDOs + store / restore) is cut on `canopen-pr6-pdo-storage`
-(`1336182b2f`, on `upstream/dev` `6af9264c3e`, pushed; esphbot approved) and open upstream: esphome/esphome#23460 (2026-11-28, a draft for a while that day, ready again with the optional storage; its
-developer docs: a "PDOs" section on the hub's page, esphome/developers.esphome.io#382 `11fc4f5`, linked in the PR description; no user
-docs: no YAML options) ("PR 6 as cut"). The cut's history and test
+developer docs esphome/developers.esphome.io#382 (the hub's API page) are merged
+(`docs/canopennode.md`, "PR 5 as cut"). PR 6 (own PDOs + store / restore, esphome/esphome#23460, cut on `canopen-pr6-pdo-storage`, head `1050d3680f` with
+bdraco's 13 commits) is **merged upstream** (2026-11-29, squash `801d7d2dc3`, same canopen tree as the cut head); its
+developer docs (the "PDOs" section of esphome/developers.esphome.io#382) are merged too ("PR 6 as cut"). The cut's history and test
 results: `docs/canopennode.md`, "PR 1 as cut". Fixes go to `canopen-full` first, then into the open PR's cut. Before work in `../esphome` or `../esphome-docs`, read their AGENTS.md / CLAUDE.md
 (conventions, `node script/lint.mjs` for the docs).
 OTA in the hub on CiA 302-3 program download objects (`0x1F50`/`0x1F51`/`0x1F56`/`0x1F57`) instead of the mapper's `0x3000`:
