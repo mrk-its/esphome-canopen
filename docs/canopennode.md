@@ -1547,8 +1547,10 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   NOLINT for CANopenNode's `blockLength` parameter name). Hub copy synced here.
 - **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
   `da6d79a0b` on `next` `9e75386b3`, worktree `~/.cache/esphome-docs-wt/pr7`): `sdo_block_size`, in the options
-  rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285, open), which
-  rewrite the same rejected-options paragraph: rebase whichever merges second. esphome/developers.esphome.io#387
+  rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285), which rewrite
+  the same rejected-options paragraph. #8285 merged 2026-11-29 (`c447afa51`); bdraco merged `next` into #8304's
+  branch (`a99ebf64d`, both option lists combined). Later commits: the client timeout note (`50e9ffb90`), MCP2515
+  `sdo_block_size: 2` (`ef5dd42f5`, rebased onto his merge). esphome/developers.esphome.io#387
   (`canopen-sdo-block` `592be4c` on `main` `b5e3f85`, worktree `~/.cache/devdocs-wt/pr7`): `enable_sdo_block()` in the
   Python list, the release line, chunk sizes in the OD handler notes. Lint and builds pass.
 

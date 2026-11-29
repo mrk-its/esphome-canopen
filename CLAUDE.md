@@ -40,7 +40,7 @@ esphome/esphome.io#8254 is merged too (2026-11-27, squash `b8edc4861` on `next`)
 used) is **merged upstream** (2026-11-27, squash `738ccefc1c`, same canopen tree as the cut head): esphome/esphome#23327 (2026-11-26, `canopen-pr4-monitor-nmt`, rebased on `dev`
 `6f7cd90870`, pushed to mrk-its; Copilot / esphbot review fixes on top, then bdraco's 5 commits (slot-list heartbeat clients, fixed reset grace; ported to `canopen-full`), head `17adee303b`, all review threads
 (5 Copilot rounds) fixed or answered and resolved, esphbot approved, bdraco's hardware test passed with caveats (all
-answered: 2 fixed, 1 documented, 1 kept, the queue compiled only with two or more nodes on a canbus); no builds / clang-tidy locally since the fixes); its docs PR esphome/esphome.io#8285 (still open; esphome-docs `canopen-pr4-monitor-nmt`
+answered: 2 fixed, 1 documented, 1 kept, the queue compiled only with two or more nodes on a canbus); no builds / clang-tidy locally since the fixes); its docs PR esphome/esphome.io#8285 is **merged** too (2026-11-29, squash `c447afa51` on `next`; esphome-docs `canopen-pr4-monitor-nmt`
 `29cf55e68`, rebased on `next` `b8edc4861`; opened 2026-11-27, linked in #23327's description; Copilot's 5 comments fixed)
 (`docs/canopennode.md`, "PR 4 as cut", with the open steps). PR 5 (OD handler API + profile API, esphome/esphome#23440, cut on `canopen-pr5-od-profile`, head `29efc8a475` with
 bdraco's commits) is **merged upstream** (2026-11-28, squash `6af9264c3e`, same canopen tree as the cut head); its
