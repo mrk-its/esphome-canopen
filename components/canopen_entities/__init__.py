@@ -36,7 +36,7 @@ import esphome.final_validate as fv
 from esphome.schema_extractors import SCHEMA_EXTRACT, schema_extractor
 from esphome.types import ConfigType
 
-from . import layout, remote
+from . import layout, od, remote
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -206,7 +206,13 @@ REMOTE_LOGS_SCHEMA = cv.Schema(
 # what canopen_entities needs from the hub beyond its first upstream PR: own PDOs and the OD sized at codegen (PR 6),
 # SDO block transfer (PR 7), the node check (require_node_id(), with the SDO-client-only mode). All in ESPHome dev
 # since 2026-11-29 (PR 7), first release 2026.12.0.
-HUB_REQUIRED = ("request_pdos", "request_od", "enable_sdo_block", "CONF_SDO_BLOCK_SIZE", "require_node_id")
+HUB_REQUIRED = (
+    "request_pdos",
+    "request_od",
+    "enable_sdo_block",
+    "CONF_SDO_BLOCK_SIZE",
+    "require_node_id",
+)
 # for an older ESPHome (or a fork without the full hub): the hub from ESPHome dev as an external component
 HUB_SOURCE = "github://esphome/esphome@dev"
 
@@ -239,7 +245,9 @@ def validate_od_writer_tpdo(config: ConfigType) -> ConfigType:
         message = f"TPDO {OD_WRITER_TPDO} is reserved for the OD writer (od_writer: false frees it)"
     elif config[CONF_OD_WRITER_MPDO]:
         # the commands go out on this node's TPDO 7 COB-ID
-        message = f"TPDO {OD_WRITER_TPDO} is reserved for the commands of od_writer_mpdo"
+        message = (
+            f"TPDO {OD_WRITER_TPDO} is reserved for the commands of od_writer_mpdo"
+        )
     else:
         return config
     for pos, entity in enumerate(config[CONF_ENTITIES]):
@@ -536,42 +544,53 @@ def pdo_mappings(entries: Iterable[int]) -> MockObj:
     return cg.RawExpression(f"{{{items}}}")
 
 
-def _od_ref(ref: tuple) -> str:
-    """C++ expression for a symbolic reference of layout.od_records(), relative to `self` (CANopenEntities *)."""
+def _od_ref(var: MockObj, ref: tuple) -> cg.RawExpression:
+    """C++ expression for a symbolic reference of layout.od_records(), on the CANopenEntities `var`."""
     kind, *rest = ref
     if kind == "entity":
         pos, *field = rest
         if not field:
-            return f"&self->entity({pos})"
+            return cg.RawExpression(f"&{var}->entity({pos})")
         name, *args = field
-        return f"self->entity({pos}).{name}_ptr({', '.join(map(str, args))})"
+        return cg.RawExpression(
+            f"{var}->entity({pos}).{name}_ptr({', '.join(map(str, args))})"
+        )
     if kind == "slot":
         n, *field = rest
-        return f"&self->remote_slot({n})" + (f".{field[0]}" if field else "")
+        return cg.RawExpression(
+            f"&{var}->remote_slot({n})" + (f".{field[0]}" if field else "")
+        )
     if kind == "node":
-        return f"self->{rest[0]}_ptr()"
+        return cg.RawExpression(f"{var}->{rest[0]}_ptr()")
     if kind == "tpdo_request":
-        return "&self->tpdo_request_object()" + (f".{rest[0]}" if rest else "")
+        return cg.RawExpression(
+            f"&{var}->tpdo_request_object()" + (f".{rest[0]}" if rest else "")
+        )
     raise ValueError(f"unknown OD reference {ref}")
 
 
-def od_builder(records: list) -> MockObj:
-    """Capture-less lambda (CANopenEntities::OdBuilder) adding layout.od_records() to the hub's OD."""
-    lines = []
+_OD_ATTRS = {
+    layout.OD_READ: od.OD_READ,
+    layout.OD_WRITE: od.OD_WRITE,
+    layout.OD_TPDO: od.OD_TPDO,
+    layout.OD_RPDO: od.OD_RPDO,
+}
+
+
+async def add_od_records(canopen_id: Any, var: MockObj, records: list) -> None:
+    """layout.od_records() into the hub's OD (od.add_od_record(), which also sizes it)."""
     for record in records:
-        subs = ", ".join(
-            f"{{{sub.sub}, {' | '.join(f'canopen::{a}' for a in sub.attrs)}, "
-            f"{_od_ref(sub.data) if sub.data else 'nullptr'}, {sub.size}}}"
-            for sub in record.subs
+        subs = []
+        for sub in record.subs:
+            attr = _OD_ATTRS[sub.attrs[0]]
+            for name in sub.attrs[1:]:
+                attr = attr | _OD_ATTRS[name]
+            data = _od_ref(var, sub.data) if sub.data else None
+            subs.append(od.OdSub(sub.sub, attr, data, sub.size))
+        handler = _od_ref(var, record.handler) if record.handler else None
+        await od.add_od_record(
+            canopen_id, record.index, subs, handler=handler, owner="canopen_entities"
         )
-        lines.append(f"  od.add_record(0x{record.index:04X}, {{{subs}}});")
-        if record.handler is not None:
-            lines.append(f"  od.set_object(0x{record.index:04X}, {_od_ref(record.handler)});")
-    body = "\n".join(lines)
-    return cg.RawExpression(
-        "[](canopen_entities::CANopenEntities *self, canopen::ObjectDictionary &od) {\n"
-        f"{body}\n}}"
-    )
 
 
 async def to_code(config: ConfigType) -> None:
@@ -697,15 +716,12 @@ async def to_code(config: ConfigType) -> None:
         cg.add_define("USE_CANOPEN_HEARTBEAT")
         for remote_node_id, mask in requests:
             cg.add(var.add_tpdo_request(remote_node_id, mask))
-    # our OD entries: setup() runs the generated builder; the hub's OD is sized from the same records
-    od_records = layout.od_records(od_entities, [state["size"] for _, state in slots])
-    cg.add(var.set_od_builder(od_builder(od_records)))
-    records, record_subs, handlers = layout.od_counts(od_records)
-    canopen.request_od(
+    # our OD entries, after the add_*() calls above (the records point into the entities they create); od.py sizes
+    # the hub's OD from the same records
+    await add_od_records(
         config[canopen.CONF_CANOPEN_ID],
-        records=records,
-        record_subs=record_subs,
-        handlers=handlers,
+        var,
+        layout.od_records(od_entities, [state["size"] for _, state in slots]),
     )
     canopen.request_pdos(
         config[canopen.CONF_CANOPEN_ID], rpdos=len(plan), tpdos=len(mapping)
@@ -720,7 +736,7 @@ async def to_code(config: ConfigType) -> None:
         )
 
     if (remote_logs := config.get(CONF_REMOTE_LOGS)) is not None:
-        await remote_logs_to_code(remote_logs, hub, config[canopen.CONF_CANOPEN_ID])
+        await remote_logs_to_code(remote_logs, config[canopen.CONF_CANOPEN_ID])
 
 
 def enable_sdo_block(canopen_id: Any) -> None:
@@ -729,13 +745,12 @@ def enable_sdo_block(canopen_id: Any) -> None:
         canopen.enable_sdo_block(DEFAULT_SDO_BLOCK_SIZE)
 
 
-async def remote_logs_to_code(
-    config: ConfigType, hub: MockObj, canopen_id: Any
-) -> None:
+REMOTE_LOGS_OD_INDEX = 0x3100
+
+
+async def remote_logs_to_code(config: ConfigType, canopen_id: Any) -> None:
     # Log Data uploads are block uploads; their block size is the client's (0x3100:7), not the hub's download cap
     enable_sdo_block(canopen_id)
-    # 0x3100 (RemoteLogs::set_canopen()): sub 0 and subs 1..7, with a handler
-    canopen.request_od(canopen_id, records=1, record_subs=8, handlers=1)
     request_log_listener()
     cg.add_define("USE_CANOPEN_ENTITIES_LOGS")
     cg.add_define("CANOPEN_ENTITIES_LOG_BUFFER_SIZE", config[CONF_BUFFER_SIZE])
@@ -746,7 +761,25 @@ async def remote_logs_to_code(
     if timeout != LOG_TIMEOUT_NEVER:
         cg.add(var.set_timeout(timeout.total_milliseconds))
     cg.add(var.set_block_size(config[CONF_BLOCK_SIZE]))
-    cg.add(var.set_canopen(hub))
+    # 0x3100 (OBJECT_DICTIONARY.md "Remote logs"), RemoteLogs as its handler
+    await od.add_od_record(
+        canopen_id,
+        REMOTE_LOGS_OD_INDEX,
+        [
+            od.OdSub(0, od.OD_READ, var.highest_ptr(), 1),
+            od.OdSub(
+                1, od.OD_READ, None, 0
+            ),  # Log Data: a domain, read out of the buffer by the handler
+            od.OdSub(2, od.OD_READ, var.pending_ptr(), 4),
+            od.OdSub(3, od.OD_READ_WRITE, var.level_ptr(), 1),
+            od.OdSub(4, od.OD_READ, var.dropped_ptr(), 4),
+            od.OdSub(5, od.OD_READ, var.default_level_ptr(), 1),
+            od.OdSub(6, od.OD_READ, var.timeout_ptr(), 4),
+            od.OdSub(7, od.OD_READ, var.block_size_ptr(), 1),
+        ],
+        handler=var,
+        owner="canopen_entities remote_logs",
+    )
     # now, not in setup(): codegen runs before App.setup(), so the setup logs of all components are buffered
     cg.add(var.start())
 

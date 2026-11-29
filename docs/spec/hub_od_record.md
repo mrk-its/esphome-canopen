@@ -1,6 +1,7 @@
 # Hub API: OD entries declared in Python
 
-Status: design only (2026-11-29), not implemented. It follows bdraco's suggestion: generate the OD in Python, so the
+Status: design (2026-11-29), not in the hub yet. Implemented in this repo as `components/canopen_entities/od.py`
+(2026-11-30), used by `canopen_entities`' entities and remote logs; it re-exports the hub's API once that exists. It follows bdraco's suggestion: generate the OD in Python, so the
 entries and the size of the hub's OD come from the same description and can't drift. `canopen_entities` already does
 this on today's hub, on its own (`f25cf25`, "Today" below). This spec moves the mechanism into the hub (`canopen`,
 ESPHome), so every component gets it and the hand-written `request_od()` counts can go away over time.

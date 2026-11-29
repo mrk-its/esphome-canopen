@@ -76,12 +76,16 @@ PR 7, not upstream yet); since 2026-11-29 the same code is `canopen_entities`' o
 - `__init__.py`: config schema and codegen, on top of the hub (`canopen_id`; hub hooks `canopen.request_pdos()`,
   `request_od()`, `enable_sdo_block()`, `register_node()`...). Entity metadata / states / commands at
   `0x2000 + 16 * N`, the ESPHome identity can2mqtt checks, the OD writer. OD generated in Python: `layout.od_records()`
-  is every record `canopen_entities` adds (which subs, symbolic data refs, handlers); `od_builder()` turns it into a
-  capture-less lambda of `add_record()` / `set_object()` calls (`set_od_builder()`, run by `setup()` before the hub's),
-  and `layout.od_counts()` of the same list goes to `request_od()`, so the OD size can't drift. New OD entries go into
-  `od_records()` (C++ only adds a `*_ptr()` accessor), not into `setup()`. Which metadata strings exist is decided
-  from the entity's config (`entity_meta_strings()`). Remote logs (`0x3100`) and the OTA platform still use the
-  old path (C++ adds, Python declares).
+  is every record `canopen_entities` adds (which subs, symbolic data refs, handlers); `add_od_records()` passes them
+  to `od.add_od_record()`. New OD entries go into `od_records()` (C++ only adds a `*_ptr()` accessor), not into
+  `setup()`. Which metadata strings exist is decided from the entity's config (`entity_meta_strings()`).
+- `od.py`: the hub API of `docs/spec/hub_od_record.md` until the hub has it (then a re-export, then gone):
+  `add_od_var` / `add_od_string` / `add_od_array` / `add_od_record`, `OdSub`, `OD_*`. Each call validates, records the
+  index per hub (duplicates and the hub's fixed node entries fail at codegen), declares it with `request_od()` and
+  emits the add right away; that runs after the hub's `set_table()` (a placeholder right after the hub's
+  constructor), so before the hub's `setup()` without any setup priority. Used by the entities and remote logs
+  (`0x3100`); the OTA platform still uses the old path (C++ adds, Python declares), kept in step with the hub's `ota/`.
+  Tested through `test/external/canopen_od_probe` (`test_od_helper*`).
 - `layout.py`: entity states and TPDO layout computed from YAML (single source of truth; C++ gets caps from
   codegen and checks the layout hash at boot, OD `0x3002:1`). ESPHome-free, tested by `test/test_layout.py`.
 - `remote.py`: `remote_nodes` - loads another node's YAML (packages/substitutions/extend passes only, no

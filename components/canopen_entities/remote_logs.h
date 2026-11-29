@@ -27,8 +27,15 @@ class RemoteLogs : public Component, public canopen::OdObject {
   void set_default_level(uint8_t level) { this->default_level_ = level; }
   void set_timeout(uint32_t timeout_ms) { this->timeout_ms_ = timeout_ms; }
   void set_block_size(uint8_t block_size) { this->block_size_ = block_size; }
-  // adds the OD record (from codegen, before the hub's setup)
-  void set_canopen(canopen::CANopenComponent *hub);
+  // storage of OD 0x3100's subs, for the record codegen adds (remote_logs_to_code(), od.py); :1 has none (the
+  // handler reads it out of the buffer)
+  uint8_t *highest_ptr() { return &this->highest_; }
+  uint32_t *pending_ptr() { return &this->pending_; }
+  uint8_t *level_ptr() { return &this->level_; }
+  uint32_t *dropped_ptr() { return &this->dropped_; }
+  uint8_t *default_level_ptr() { return &this->default_level_; }
+  uint32_t *timeout_ptr() { return &this->timeout_ms_; }
+  uint8_t *block_size_ptr() { return &this->block_size_; }
   // registers the logger callback; from codegen before App.setup(), so the setup logs of all components are buffered
   void start();
 

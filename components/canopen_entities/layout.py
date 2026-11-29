@@ -249,9 +249,9 @@ def entity_state_sizes(domain, caps=None, size=None):
     return [size for _, size in entity_states(domain, caps, size)]
 
 
-# The OD entries of CANopenEntities, generated here: codegen turns od_records() into the add_record() / set_object()
-# calls of the OD builder that setup() runs (od_builder() in __init__.py), and od_counts() of the same list sizes the
-# hub's OD (request_od()), so the two can't drift apart.
+# The OD entries of CANopenEntities, generated here: codegen passes od_records() to od.add_od_record()
+# (add_od_records() in __init__.py), which emits the add_record() / set_object() calls and sizes the hub's OD from
+# the same records, so the two can't drift apart. od_counts(): the totals, for tests.
 #
 # A sub's data is a symbolic reference, resolved to a C++ pointer by codegen:
 #   ("entity", pos, field, *args): MappedEntity::<field>_ptr(*args) of the entity at position pos (entities in the

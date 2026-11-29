@@ -12,30 +12,13 @@ namespace esphome::canopen_entities {
 
 ESPHOME_LOG_TAG(TAG, "canopen_entities.logs");
 
-using canopen::OD_READ;
-using canopen::OD_READ_WRITE;
 using canopen::OdResult;
 
+// the subs the handler treats specially; the record (all 7) is added by codegen (remote_logs_to_code())
 static constexpr uint8_t SUB_DATA = 1;
 static constexpr uint8_t SUB_PENDING = 2;
 static constexpr uint8_t SUB_LEVEL = 3;
 static constexpr uint8_t SUB_DROPPED = 4;
-static constexpr uint8_t SUB_DEFAULT_LEVEL = 5;
-static constexpr uint8_t SUB_TIMEOUT = 6;
-static constexpr uint8_t SUB_BLOCK_SIZE = 7;
-
-void RemoteLogs::set_canopen(canopen::CANopenComponent *hub) {
-  hub->get_od().add_record(OD_INDEX, {{0, OD_READ, &this->highest_, 1},
-                                      // a domain without storage: the handler reads it out of the buffer
-                                      {SUB_DATA, OD_READ, nullptr, 0},
-                                      {SUB_PENDING, OD_READ, &this->pending_, 4},
-                                      {SUB_LEVEL, OD_READ_WRITE, &this->level_, 1},
-                                      {SUB_DROPPED, OD_READ, &this->dropped_, 4},
-                                      {SUB_DEFAULT_LEVEL, OD_READ, &this->default_level_, 1},
-                                      {SUB_TIMEOUT, OD_READ, &this->timeout_ms_, 4},
-                                      {SUB_BLOCK_SIZE, OD_READ, &this->block_size_, 1}});
-  hub->get_od().set_object(OD_INDEX, this);
-}
 
 void RemoteLogs::start() {
   this->buffer_.set_timeout(this->timeout_ms_);

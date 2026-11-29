@@ -202,10 +202,9 @@ def test_codegen_od_and_pdo_tables(tmp_path):
     main_cpp, _ = generate(tmp_path, ENTITIES)
     # 8 TPDOs (can2mqtt reads all of them), no RPDOs
     assert re.search(r"can_hub->set_pdo_table\(\w+, 0, 8\);", main_cpp)
-    # our OD entries: the builder setup() runs, generated from layout.od_records() like the counts sizing the OD
-    builder = re.search(r"set_od_builder\(\[\]\(canopen_entities::CANopenEntities \*self, "
-                        r"canopen::ObjectDictionary &od\) \{(.*?)\n\s*\}\);", main_cpp, re.S).group(1)
-    records = dict(re.findall(r"od\.add_record\(0x(\w+), \{(.*)\}\);", builder))
+    # our OD entries: layout.od_records() through od.add_od_record(), which also sizes the OD from them
+    var = re.search(r"(\w+)->set_layout_hash\(", main_cpp).group(1)
+    records = dict(re.findall(r"can_hub->get_od\(\)\.add_record\(0x(\w+), \{(.*)\}\);", main_cpp))
     subs = {index: re.findall(r"\{(\d+), canopen::", record) for index, record in records.items()}
     # metadata: temp (sensor) name, device class, unit; level (1 byte sensor) min / max; setpoint (2 byte number)
     # min / max and its limits; relay only the name
@@ -213,11 +212,11 @@ def test_codegen_od_and_pdo_tables(tmp_path):
     assert subs["2020"] == ["0", "1", "7", "8"]
     assert subs["2050"] == ["0", "1", "7", "8", "9", "10", "11"]
     assert subs["2040"] == ["0", "1"]
-    assert "od.set_object(0x2050, &self->entity(4));" in builder
-    assert "{1, canopen::OD_READ | canopen::OD_TPDO, self->entity(4).state_ptr(0), 2}" in records["2051"]
+    assert f"can_hub->get_od().set_object(0x2050, &{var}->entity(4));" in main_cpp
+    assert f"{{1, canopen::OD_READ | canopen::OD_TPDO, {var}->entity(4).state_ptr(0), 2}}" in records["2051"]
     # entity records: temp 8, level 8, door 7, relay 6, setpoint 11, lamp 8, blind 8, alarm 6 = 62 subs; plus
     # 0x2001 (9), 0x3002 (2), 0x3001 (2)
-    mapper = (len(records), sum(map(len, subs.values())), builder.count("od.set_object("))
+    mapper = (len(records), sum(map(len, subs.values())), main_cpp.count("can_hub->get_od().set_object("))
     assert mapper == (3 * 8 + 3, 62 + 9 + 2 + 2, 3 * 8 + 1)
     # the hub's own: 6 vars, 0x1018 / 0x1200 (8 subs); per TPDO a mapping array and a record of 5 subs
     vars_, arrays, records, record_subs, handlers = 6, 8, 2 + 8 + mapper[0], 8 + 8 * 5 + mapper[1], mapper[2]
@@ -646,8 +645,13 @@ def test_codegen_remote_logs(tmp_path: Path) -> None:
     assert f"{logs}->set_default_level(5);" in main_cpp  # DEBUG
     assert f"{logs}->set_timeout(" not in main_cpp  # never: 0
     assert f"{logs}->set_block_size(8);" in main_cpp
-    # the record before the hub's setup, the logger callback before App.setup()
-    assert main_cpp.index(f"{logs}->set_canopen(can_hub);") < main_cpp.index(f"{logs}->start();")
+    # 0x3100 (od.add_od_record()), with RemoteLogs as its handler; the logger callback before App.setup()
+    record = re.search(r"can_hub->get_od\(\)\.add_record\(0x3100, \{(.*)\}\);", main_cpp).group(1)
+    assert re.findall(r"\{(\d+), canopen::", record) == [str(n) for n in range(8)]
+    assert "{1, canopen::OD_READ, nullptr, 0}" in record
+    assert f"{{3, canopen::OD_READ_WRITE, {logs}->level_ptr(), 1}}" in record
+    assert f"can_hub->get_od().set_object(0x3100, {logs});" in main_cpp
+    assert main_cpp.index("add_record(0x3100") < main_cpp.index(f"{logs}->start();")
     assert main_cpp.index(f"{logs}->start();") < main_cpp.index("App.setup();")
 
     main_cpp, _ = generate(tmp_path, ENTITIES, {"logger": {}}, remote_logs={})
@@ -736,3 +740,61 @@ def test_client_only_hub(tmp_path: Path) -> None:
     result = run_esphome(tmp_path, "config")
     assert result.returncode != 0
     assert "canopen_entities needs a CANopen node: canopen can_hub has no node_id" in result.stdout + result.stderr
+
+
+PROBE = {"source": {"type": "local", "path": str(REPO / "test" / "external")}, "components": ["canopen_od_probe"]}
+
+
+@needs_esphome
+def test_od_helper(tmp_path: Path) -> None:
+    """od.py: entries emitted where they are added (after set_table()) and counted into the hub's OD."""
+    probes = [{"index": 0x5000}, {"index": 0x5001, "kind": "var"}, {"index": 0x5002, "kind": "string"},
+              {"index": 0x5003, "kind": "array"}]
+    base, _ = generate(tmp_path, ENTITIES)
+    main_cpp, _ = generate(tmp_path, ENTITIES, {"external_components": [PROBE], "canopen_od_probe": probes})
+    assert "can_hub->get_od().add_record(0x5000, {{0, canopen::OD_READ, reinterpret_cast<uint8_t *>(" in main_cpp
+    assert "{1, canopen::OD_READ | canopen::OD_TPDO, &od_probe_5000[1], 4}});" in main_cpp
+    assert "can_hub->get_od().add_var(0x5001, canopen::OD_READ_WRITE, &od_probe_5001[1], 4);" in main_cpp
+    assert 'can_hub->get_od().add_string(0x5002, "probe");' in main_cpp
+    assert "can_hub->get_od().add_array(0x5003, canopen::OD_READ | canopen::OD_TPDO, " in main_cpp
+    # after the table: the hub's placeholder right after its constructor
+    assert main_cpp.index("get_od().set_table(") < main_cpp.index("add_record(0x5000")
+    # counted: 2 vars (var, string), 1 array, 1 record of 2 subs more than without the probes
+    table = r"static canopen::OdTable<(\d+), (\d+), (\d+), (\d+), (\d+)> "
+    before = [int(n) for n in re.search(table, base).groups()]
+    after = [int(n) for n in re.search(table, main_cpp).groups()]
+    assert [a - b for a, b in zip(after, before)] == [2, 1, 1, 2, 0]
+
+
+@needs_esphome
+@pytest.mark.parametrize(
+    "probes, remote_logs, message",
+    [
+        pytest.param([{"index": 0x3100}], {}, "OD 0x3100 of od_probe 3100 is already added by canopen_entities "
+                     "remote_logs", id="duplicate-remote-logs"),
+        pytest.param([{"index": 0x2010}], None, "OD 0x2010 of od_probe 2010 is already added by canopen_entities",
+                     id="duplicate-entity"),
+        pytest.param([{"index": 0x1018}], None, "OD 0x1018 of od_probe 1018 is already added by canopen",
+                     id="duplicate-hub"),
+        pytest.param([{"index": 0x5000}, {"index": 0x5000, "kind": "var"}], None, "is already added by od_probe 5000",
+                     id="duplicate-probe"),
+        pytest.param([{"index": 0x5000, "kind": "no_sub0"}], None, "sub 0 (1 byte, the highest subindex) is missing",
+                     id="no-sub0"),
+        pytest.param([{"index": 0x5000, "kind": "no_storage_no_handler"}], None,
+                     "no storage needs size 0 and a handler", id="no-storage"),
+        pytest.param([{"index": 0x5000, "kind": "pdo_size"}], None, "a PDO mappable entry has 1..4 bytes, not 8",
+                     id="pdo-size"),
+        pytest.param([{"index": 0x5000, "kind": "subs_order"}], None, "must be unique and ascending",
+                     id="subs-order"),
+    ],
+)
+def test_od_helper_invalid(tmp_path: Path, probes: list, remote_logs: dict | None, message: str) -> None:
+    extra = {"external_components": [PROBE], "canopen_od_probe": probes}
+    options = {}
+    if remote_logs is not None:
+        extra["logger"] = {}
+        options["remote_logs"] = remote_logs
+    write_config(tmp_path, ENTITIES, extra, **options)
+    result = run_esphome(tmp_path, "compile", "--only-generate")
+    assert result.returncode != 0
+    assert message in result.stdout + result.stderr

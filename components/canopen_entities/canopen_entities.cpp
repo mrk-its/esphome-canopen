@@ -527,8 +527,6 @@ void CANopenEntities::setup() {
   for (auto &entity : this->entities_)
     entity.load_number_limits();
   this->tpdo_request_object_.hub = this->hub_;
-  if (this->od_builder_ != nullptr)
-    this->od_builder_(this, this->hub_->get_od());
 #ifdef CANOPEN_ENTITIES_TPDO_REQUESTS
   this->hub_->add_on_nmt_state_callback([this](canopen::NMTState state) {
     if (state != canopen::NMTState::NMT_STATE_OPERATIONAL)
