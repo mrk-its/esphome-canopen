@@ -1581,6 +1581,12 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   (`canopen-sdo-block` `592be4c` on `main` `b5e3f85`, worktree `~/.cache/devdocs-wt/pr7`): `enable_sdo_block()` in the
   Python list, the release line, chunk sizes in the OD handler notes. Lint and builds pass.
 
+- **Merged (2026-11-29 19:15, squash `db3a477845`):** the canopen tree is the cut head `72837b2239`. User docs
+  esphome/esphome.io#8304 merged 19:16; developer docs esphome/developers.esphome.io#387 open. Not in it: CANopenNode
+  4.1.0-esphome.3 (pin bump, no `-DCO_CONFIG_SDO_SRV_BUFFER_SIZE=900`, `UploadBlockLargerThanTheBufferRefused`, the
+  local-nodes test at 16 segments): `canopen-full` `0b8c200851`, for a small follow-up PR. `canopen-full` vs
+  `upstream/dev` = PR 8 (OTA) + that.
+
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):
   docs commit `4e1c43c3a` on `canopen-pr4-monitor-nmt` (pushed), answered on the PR (#issuecomment-7238592396). Item 3
