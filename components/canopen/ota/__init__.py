@@ -25,6 +25,11 @@ _LOGGER = logging.getLogger(__name__)
 CONF_REBOOT = "reboot"
 # segments per SDO block when the hub's sdo_block_size isn't set: must fit the canbus platform's RX queue
 DEFAULT_SDO_BLOCK_SIZE = 16
+# the entries ProgramDownload::set_canopen() adds: 0x1F50 / 0x1F51 / 0x1F56 / 0x1F57, each subs 0 and 1, handlers
+# on 0x1F50 and 0x1F51
+_OD_RECORDS = 4
+_OD_RECORD_SUBS = 2 * _OD_RECORDS
+_OD_HANDLERS = 2
 
 # MCUboot swap method (Zephyr builds of the esphomeplatformzephyr fork only)
 try:
@@ -101,6 +106,12 @@ async def to_code(config: ConfigType) -> None:
 
     hub = await cg.get_variable(config[canopen.CONF_CANOPEN_ID])
     canopen.enable_sdo_block(DEFAULT_SDO_BLOCK_SIZE)
+    canopen.request_od(
+        config[canopen.CONF_CANOPEN_ID],
+        records=_OD_RECORDS,
+        record_subs=_OD_RECORD_SUBS,
+        handlers=_OD_HANDLERS,
+    )
     cg.add(var.set_canopen(hub))
     if not config[CONF_REBOOT]:
         cg.add(var.set_reboot(False))

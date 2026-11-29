@@ -28,9 +28,7 @@ loopback. PR 1 (esphome/esphome#22410, cut on `canopen-pr1-sdo-client`) is **mer
 squash `206bb68485`); its docs PR esphome/esphome.io#8059 is merged too (2026-11-25, squash `d3f9241e3` on `next`). `canopen-full` in `../esphome` is rebuilt
 on `upstream/dev` (`801d7d2dc3`, PR 6's squash) as one commit "PRs 7-8 on top of PR 6 (to be split)" (`832399bed4`,
 2026-11-29; `git diff upstream/dev canopen-full` = PRs 7-8); the history before is `canopen-full-backup6` (older:
-`canopen-full-backup5`, `-backup4`, `-backup3`, `-backup2`). The hub copy here is not synced to it yet:
-`canopen_entities` first needs porting to PR 6's `request_pdos()` / `request_od()` (`enable_pdo()` is gone, the OD is
-sized at codegen). PR 2 (esphome/esphome#23266, cut on
+`canopen-full-backup5`, `-backup4`, `-backup3`, `-backup2`), both pushed; the hub copy here is synced to it. PR 2 (esphome/esphome#23266, cut on
 `canopen-pr2-frames`) is **merged upstream** (2026-11-25, squash `29f8ea8e39`, identical to the cut head
 `79dc2e5ede`); its docs PR esphome/esphome.io#8243 is merged too (2026-11-25, squash `67bb87134` on `next`, with a
 paragraph by bdraco on the frame listener's callback and `context`). PR 3 (the node core + loopback,
@@ -65,7 +63,8 @@ OTA stays until the rest is tested. OTA is PR 8 of the current split (`canopen_o
 
 ## Layout
 `components/canopen_entities/`:
-- `__init__.py`: config schema and codegen, on top of the hub (`canopen_id`; hub hooks `canopen.enable_pdo()`,
+- `__init__.py`: config schema and codegen, on top of the hub (`canopen_id`; hub hooks `canopen.request_pdos()`,
+  `request_od()` (the hub's OD is sized at codegen: declare every entry `setup()` adds, counts in `layout.od_counts()`),
   `enable_sdo_block()`, `register_node()`...). Entity metadata / states / commands at `0x2000 + 16 * N`, the ESPHome
   identity can2mqtt checks, the OD writer.
 - `layout.py`: entity states and TPDO layout computed from YAML (single source of truth; C++ gets caps from

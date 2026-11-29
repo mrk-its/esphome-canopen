@@ -101,6 +101,10 @@ async def to_code(config: ConfigType) -> None:
 
     hub = await cg.get_variable(config[canopen.CONF_CANOPEN_ID])
     enable_sdo_block(config[canopen.CONF_CANOPEN_ID])
+    # 0x3000 (CanopenOTAComponent::set_canopen()): sub 0 and subs 1..5, with a handler
+    canopen.request_od(
+        config[canopen.CONF_CANOPEN_ID], records=1, record_subs=6, handlers=1
+    )
     if _compression():
         cg.add_define("OTA_COMPRESSION")
     cg.add(var.set_canopen(hub))

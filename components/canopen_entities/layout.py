@@ -247,6 +247,46 @@ def entity_state_sizes(domain, caps=None, size=None):
     return [size for _, size in entity_states(domain, caps, size)]
 
 
+# The OD records CANopenEntities adds in setup() (canopen_entities.cpp), declared to the hub with request_od()
+# (its OD is sized at codegen). Per entity, MappedEntity::add_to_od(): metadata, states and commands, each with a
+# handler. The metadata has sub 0, the non-empty strings of name, device class, unit and state class (all four
+# counted: an upper bound), min / max for sensors and numbers smaller than 4 bytes and min / max / step for numbers.
+ENTITY_OD_RECORDS = 3
+META_STRINGS = 4
+# 0x2001 (entity types, sub 0 + one per entity), 0x3002 (layout hash) and 0x3001 (TPDO request, with a handler)
+NODE_OD_RECORDS = 3
+NODE_OD_RECORD_SUBS = 1 + 2 + 2
+NODE_OD_HANDLERS = 1
+# a remote state slot (0x4000 + n): sub 0 and the value, with a handler
+SLOT_OD_RECORD_SUBS = 2
+
+
+def entity_od_record_subs(domain, size, states):
+    """Record subs of one entity's three records (upper bound), as MappedEntity::add_to_od() adds them; `size` of
+    a sensor / number (default 4), `states` its number of OD states."""
+    meta = 1 + META_STRINGS
+    if domain in (DOMAIN_SENSOR, DOMAIN_NUMBER) and (4 if size is None else size) != 4:
+        meta += 2
+    if domain == DOMAIN_NUMBER:
+        meta += 3
+    # states and commands: sub 0 and one sub per state each
+    return meta + 2 * (1 + states)
+
+
+def od_counts(entities, slots):
+    """(records, record_subs, handlers) CANopenEntities adds to the OD, for request_od(): `entities` are
+    (domain, size, states) as for entity_od_record_subs(), `slots` the number of remote state slots."""
+    records = ENTITY_OD_RECORDS * len(entities) + NODE_OD_RECORDS + slots
+    record_subs = (
+        sum(entity_od_record_subs(*entity) for entity in entities)
+        + NODE_OD_RECORD_SUBS
+        + len(entities)
+        + SLOT_OD_RECORD_SUBS * slots
+    )
+    handlers = ENTITY_OD_RECORDS * len(entities) + NODE_OD_HANDLERS + slots
+    return records, record_subs, handlers
+
+
 def tpdo_number(entity_config):
     """`tpdo:` of an entity: int, or {number: ...} mapping; -1 when not set."""
     tpdo = entity_config.get("tpdo", -1)

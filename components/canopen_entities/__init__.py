@@ -6,6 +6,7 @@ other nodes (`remote_nodes`, docs/linking-nodes.md): remote state slots at 0x400
 RPDOs from the other nodes' TPDOs, `platform: canopen_entities` entities and `canopen_entities.<domain>.<action>` actions.
 """
 
+from collections import Counter
 from collections.abc import Iterable
 import datetime as dt
 import logging
@@ -202,9 +203,10 @@ REMOTE_LOGS_SCHEMA = cv.Schema(
 ).extend(cv.COMPONENT_SCHEMA)
 
 
-# what canopen_entities needs from the hub beyond its first upstream PR: own PDOs (PR 5), SDO block transfer (PR 6),
-# the node check (require_node_id(), with the SDO-client-only mode)
-HUB_REQUIRED = ("enable_pdo", "enable_sdo_block", "CONF_SDO_BLOCK_SIZE", "require_node_id")
+# what canopen_entities needs from the hub beyond its first upstream PR: own PDOs and the OD sized at codegen (PR 6,
+# in ESPHome dev, not released yet), SDO block transfer (PR 7), the node check (require_node_id(), with the
+# SDO-client-only mode)
+HUB_REQUIRED = ("request_pdos", "request_od", "enable_sdo_block", "CONF_SDO_BLOCK_SIZE", "require_node_id")
 # this repo ships the full hub (components/canopen, a copy of mrk-its/esphome canopen-full)
 HUB_SOURCE = "github://mrk-its/esphome-canopen"
 
@@ -539,7 +541,6 @@ async def to_code(config: ConfigType) -> None:
     node_id = hub_config(CORE.config, config[canopen.CONF_CANOPEN_ID])[
         canopen.CONF_NODE_ID
     ]
-    canopen.enable_pdo()
 
     # the ESPHome identity can2mqtt checks, and the version string its firmware scanner finds in the binary
     cg.add(
@@ -582,10 +583,15 @@ async def to_code(config: ConfigType) -> None:
         or " no TPDOs",
     )
 
+    states_per_entity = Counter(index for index, *_ in states)
+    od_entities = []
     for entity_config in sorted(config[CONF_ENTITIES], key=lambda e: e[CONF_INDEX]):
         entity = await cg.get_variable(entity_config[CONF_ID])
         domain, platform_config = resolve_entity(CORE.config, entity_config)
         index = entity_config[CONF_INDEX]
+        od_entities.append(
+            (domain, entity_config.get(CONF_SIZE), states_per_entity[index])
+        )
         if domain in (layout.DOMAIN_SENSOR, layout.DOMAIN_NUMBER):
             size = entity_config.get(CONF_SIZE, 4)
             # 255 / 65535 are reserved for NaN
@@ -641,6 +647,17 @@ async def to_code(config: ConfigType) -> None:
         cg.add_define("USE_CANOPEN_HEARTBEAT")
         for remote_node_id, mask in requests:
             cg.add(var.add_tpdo_request(remote_node_id, mask))
+    # the hub's OD and PDO table are sized at codegen
+    records, record_subs, handlers = layout.od_counts(od_entities, len(slots))
+    canopen.request_od(
+        config[canopen.CONF_CANOPEN_ID],
+        records=records,
+        record_subs=record_subs,
+        handlers=handlers,
+    )
+    canopen.request_pdos(
+        config[canopen.CONF_CANOPEN_ID], rpdos=len(plan), tpdos=len(mapping)
+    )
     for n, (remote_node_id, tpdo, entries) in enumerate(plan):
         cg.add(
             hub.configure_rpdo(
@@ -665,6 +682,8 @@ async def remote_logs_to_code(
 ) -> None:
     # Log Data uploads are block uploads; their block size is the client's (0x3100:7), not the hub's download cap
     enable_sdo_block(canopen_id)
+    # 0x3100 (RemoteLogs::set_canopen()): sub 0 and subs 1..7, with a handler
+    canopen.request_od(canopen_id, records=1, record_subs=8, handlers=1)
     request_log_listener()
     cg.add_define("USE_CANOPEN_ENTITIES_LOGS")
     cg.add_define("CANOPEN_ENTITIES_LOG_BUFFER_SIZE", config[CONF_BUFFER_SIZE])

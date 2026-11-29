@@ -61,24 +61,27 @@ void CANopenComponent::setup() {
 #ifdef USE_CANOPEN_NODE_MONITOR
     this->add_node_monitor_od_();
 #endif
+#ifdef USE_CANOPEN_PDO
+#ifdef USE_CANOPEN_PDO_STORAGE
+    this->add_pdo_storage_od_();
+#endif
+    this->add_pdo_od_();
+#endif
   }
 #endif
 #ifdef USE_CANOPEN_SDO_CLIENT
   this->add_sdo_client_od_();
 #endif
-#if defined(USE_CANOPEN_PDO) && defined(USE_CANOPEN_NODE)
-  this->finalize_pdos_();
-  if (node) {
-#ifdef USE_CANOPEN_PDO_STORAGE
-    this->add_pdo_storage_od_();
-#endif
-    this->add_pdo_od_();
-  }
-#endif
   if (!od.finalize()) {
     this->fail_setup_(LOG_STR("invalid object dictionary"));
     return;
   }
+#ifdef USE_CANOPEN_PDO
+  if (this->pdo_not_reserved_) {
+    this->fail_setup_(LOG_STR("PDO not reserved"));
+    return;
+  }
+#endif
 #ifdef USE_CANOPEN_NODE
   if (node) {
     cfg.CNT_NMT = 1;
@@ -91,14 +94,13 @@ void CANopenComponent::setup() {
 #ifdef USE_CANOPEN_NODE_MONITOR
     this->config_node_monitor_(cfg);
 #endif
+#ifdef USE_CANOPEN_PDO
+    this->config_pdo_(cfg);
+#endif
   }
 #endif
 #ifdef USE_CANOPEN_SDO_CLIENT
   this->config_sdo_client_(cfg);
-#endif
-#if defined(USE_CANOPEN_PDO) && defined(USE_CANOPEN_NODE)
-  if (node)
-    this->config_pdo_(cfg);
 #endif
 
   uint32_t heap = 0;
@@ -191,6 +193,10 @@ void CANopenComponent::dump_config() {
   ESP_LOGCONFIG(TAG, "  SDO server: block transfer, download block size %u", CANOPEN_SDO_BLOCK_SIZE);
 #endif
   this->dump_device_info_config_();
+  this->od_.dump_usage(TAG);
+#ifdef USE_CANOPEN_PDO
+  ESP_LOGCONFIG(TAG, "  PDOs reserved: %u RPDO, %u TPDO", this->rpdo_count_, this->tpdo_count_);
+#endif
 #ifdef USE_CANOPEN_SDO_CLIENT
   ESP_LOGCONFIG(TAG, "  SDO client: response timeout %u ms", this->response_timeout_ms_);
 #endif

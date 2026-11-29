@@ -13,10 +13,6 @@
 #include "od.h"
 #include "types.h"
 
-#ifdef USE_CANOPEN_PDO
-#include <initializer_list>
-#include <memory>
-#endif
 #ifdef USE_CANOPEN_PDO_STORAGE
 #include "esphome/core/preferences.h"
 #include "storage/CO_storage.h"
@@ -24,15 +20,31 @@
 
 namespace esphome::canopen {
 
+#ifdef USE_CANOPEN_PDO
+// One PDO's parameters, which its OD records point into. Stored as bytes; no member initializers, so the table is in
+// .bss (set_pdo_table() fills it with PDO_DISABLED).
+struct PdoParams {
+  uint32_t cob_id;
+  std::array<uint32_t, 8> map;
+  uint16_t inhibit_time;  // TPDO only, 100 us
+  uint16_t event_timer;   // ms
+  uint8_t transmission_type;
+  uint8_t map_count;
+};
+// COB-ID bit 31: not valid; event-driven transmission (254)
+static constexpr PdoParams PDO_DISABLED{0x80000000, {}, 0, 0, 254, 0};
+#endif
+
 void discard_pending_tx(CO_CANmodule_t *mod, CO_CANtx_t *buf);
 
 // NMTState uses CANopenNode's values (static_asserts in canopen.cpp)
 inline NMTState to_nmt_state(CO_NMT_internalState_t state) { return static_cast<NMTState>(state); }
 
 // Other components configure the node in two phases:
-// - Build time (Python codegen): enable_sdo_client(), enable_nmt_master(), enable_pdo(), enable_sdo_block() and node
-//   monitoring (heartbeat_clients, register_node(heartbeat_timeout=...)). These set defines and build flags.
-// - Before the hub's setup(): OD entries and handlers (get_od()), configure_tpdo() / configure_rpdo(), identity and
+// - Build time (Python codegen): enable_sdo_client(), enable_nmt_master(), request_pdos(), enable_sdo_block() and
+//   node monitoring (heartbeat_clients, register_node(heartbeat_timeout=...)). These set defines and build flags.
+// - Before the hub's setup(): OD entries and handlers (get_od(), declared with canopen.request_od()),
+//   configure_tpdo() / configure_rpdo() (declared with canopen.request_pdos()), identity and
 //   device information, from codegen setters or a setup() with priority above the hub's
 //   (setup_priority::HARDWARE - 1). Later ones are logged as errors and ignored.
 // The rest is runtime API: add_frame_listener() and the callbacks (any time), send_frame(), SDO requests (they wait for
@@ -109,6 +121,7 @@ class CANopenComponent : public Component {
     this->identity_ = {vendor_id, product_code, revision_number, serial_number};
   }
   void set_device_name(const char *name) { this->device_name_ = name; }
+  // codegen counts 0x1009 for hardware_version: a component calling this declares it with request_od(hub, vars=1)
   void set_hardware_version(const char *version) { this->hardware_version_ = version; }
   void set_software_version(const char *version) { this->software_version_ = version; }
 #endif
@@ -214,36 +227,38 @@ class CANopenComponent : public Component {
 
 #ifdef USE_CANOPEN_PDO
   // --- PDOs (pdo.cpp, pdo_storage.cpp) ---
-  // Our own PDOs (canopen.enable_pdo() in codegen), on a hub with a node id. Before setup() only. The hub creates the
-  // communication and mapping records 0x1400 / 0x1600 (RPDO) and 0x1800 / 0x1A00 (TPDO) for PDO 0..n; PDOs that
-  // aren't configured stay disabled, and the records can be changed over SDO (CiA 301 order: disable, mapping, enable).
-  // COB-IDs are full 11-bit CAN IDs, used as given, not in the ranges CiA 301 restricts (0x000-0x07F, 0x101-0x180,
-  // ...). Mapped objects need OD_TPDO / OD_RPDO; RPDO data reaches their handler (ObjectDictionary::set_object()).
-  // Event-driven transmission types only (254, 255; no SYNC); PDOs only run in OPERATIONAL, frames still queued when
-  // the node leaves it are dropped. A PDO configured without mappings starts disabled. Invalid configurations return
-  // false (logged); a mapping that doesn't match the OD (an entry missing, without OD_TPDO / OD_RPDO or shorter than
-  // mapped) is found at setup(): CANopenNode disables that PDO, logged as an error.
-  static constexpr uint8_t MAX_PDO = 32;
+  // Our own PDOs, on a hub with a node id: canopen.request_pdos() reserves PDO 0..n - 1 of each kind, with their
+  // communication and mapping records (0x1400 / 0x1600 RPDO, 0x1800 / 0x1A00 TPDO, changeable over SDO); configuring
+  // a higher number fails the hub's setup(), PDOs left unconfigured (or without mappings) stay disabled.
+  // COB-IDs are 11-bit IDs outside the ranges CiA 301 restricts; mapped objects need OD_TPDO / OD_RPDO (RPDO data
+  // reaches their handler); transmission types 254 / 255 only (no SYNC); PDOs run only in OPERATIONAL.
+  // False (logged) for an invalid configuration or after setup. A mapping that doesn't match the OD is found at
+  // setup(): CANopenNode disables that PDO, logged as an error. PDO numbers are per hub: configuring one again replaces
+  // it, so components sharing a hub use different numbers.
   bool configure_tpdo(uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
                       uint16_t event_timer_ms = 0, uint16_t inhibit_time_100us = 0, uint8_t transmission_type = 254);
   bool configure_rpdo(uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
                       uint16_t event_timer_ms = 0, uint8_t transmission_type = 254);
   // sends TPDO n at the next processing. True means the request is set (a disabled TPDO takes it and sends nothing);
-  // false before setup() or for a TPDO number past the configured ones.
+  // false before setup() or for a TPDO number past the reserved ones.
   bool request_tpdo(uint8_t n);
   // sends the TPDO that maps index:sub (an entry with a handler, sub < 32). True means the request flag is set: a frame
   // goes out only if a TPDO maps the entry; false without TPDOs, before setup() or for another entry. CANopenNode has
   // one request flag per sub-entry: if several TPDOs map it, only the first one processed is sent.
   bool request_tpdo(uint16_t index, uint8_t sub);
-  // With canopen.enable_pdo(storage=True), the PDO parameters (communication and mapping records) are the
-  // "communication parameters" of 0x1010 / 0x1011 (CiA 301, sub 1 = all, sub 2 = communication): "save" stores them as
-  // they are (the host may have changed them over SDO), and they are loaded at the next boot; "load" restores the
-  // configured defaults from the next boot on. Stored parameters belong to the defaults they were changed from and to
-  // the hub: a firmware with other defaults ignores them, and so does a hub whose id changed (the key includes a hash
-  // of it), which starts from the defaults again.
+  // from codegen, RPDOs first, before any configure_*pdo(): all disabled
+  void set_pdo_table(PdoParams *pdos, uint8_t rpdo_count, uint8_t tpdo_count) {
+    this->pdos_ = pdos;
+    this->rpdo_count_ = rpdo_count;
+    this->tpdo_count_ = tpdo_count;
+    for (size_t i = 0; i < this->pdo_count_(); i++)
+      pdos[i] = PDO_DISABLED;
+  }
 #ifdef USE_CANOPEN_PDO_STORAGE
-  // from codegen: a hash of the hub's id, so hubs with the same node id and PDO defaults keep their own parameters
-  void set_pdo_storage_key(uint32_t key) { this->pdo_storage_key_ = key; }
+  // From codegen (request_pdos(storage=True)): a hash of the hub's id. 0x1010 / 0x1011 "save" stores the PDO
+  // parameters for the next boot, "load" restores the defaults; parameters stored from other defaults or hubs are
+  // ignored.
+  void set_pdo_storage_key(uint32_t key) { this->pdo_fingerprint_ = key; }
 #endif
 #endif
 
@@ -358,13 +373,13 @@ class CANopenComponent : public Component {
   static void push_node_event(void *object, uint8_t node_id, NodeEvent event, NMTState state);
   void dispatch_node_events_();
   // Consumer callbacks run before CANopenNode stores the new state, so they only record the event for after
-  // CO_process(); at most 2 per monitored node per pass.
+  // from CO_process(): at most 2 per monitored node per pass
   struct PendingNodeEvent {
     uint8_t node_id;
     NodeEvent event;
     NMTState state;
   };
-  FixedVector<PendingNodeEvent> pending_node_events_;  // allocated in init_node_monitor_()
+  StaticVector<PendingNodeEvent, 2 * ESPHOME_CANOPEN_HEARTBEAT_CLIENTS> pending_node_events_;
   // 0x1016:1.., (node_id << 16) | timeout_ms
   [[no_unique_address]] SlotList<uint32_t, ESPHOME_CANOPEN_HEARTBEAT_CLIENTS> hb_cons_;
 #endif
@@ -449,44 +464,27 @@ class CANopenComponent : public Component {
 
 #ifdef USE_CANOPEN_PDO
   // --- PDOs (pdo.cpp) ---
-  // ordered by size: no padding (stored as bytes, see load_pdos_())
-  struct PdoParams {
-    uint32_t cob_id{0x80000000};  // not valid
-    std::array<uint32_t, 8> map{};
-    uint16_t inhibit_time{0};  // TPDO only, 100 us
-    uint16_t event_timer{0};   // ms
-    uint8_t transmission_type{254};
-    uint8_t map_count{0};
-  };
   void add_pdo_od_();
   void config_pdo_(CO_config_t &cfg);
   bool init_pdo_();
-  // after init: the enabled PDOs CANopenNode disabled (a mapping that doesn't match the OD), with the entries at fault
-  void log_invalid_pdos_(bool tpdo);
+  // after init: the enabled PDOs CANopenNode disabled (a mapping that doesn't match the OD)
+  void log_invalid_pdos_();
   void process_pdo_(uint32_t dt_us);
   bool configure_pdo_(bool tpdo, uint8_t n, uint32_t cob_id, std::initializer_list<PdoMapping> mappings,
                       uint16_t event_timer_ms, uint16_t inhibit_time_100us, uint8_t transmission_type);
-  // setup(): copies the configured PDOs into rpdos_ / tpdos_ and frees what configure_*pdo() collected
-  void finalize_pdos_();
   // drops TPDO frames still queued for the controller (on leaving OPERATIONAL)
   void discard_pending_tpdos_();
-  void add_pdo_map_(uint16_t index, PdoParams &pdo);
-  bool has_pdos_() const { return !this->rpdos_.empty() || !this->tpdos_.empty(); }
-  // what configure_*pdo() collects until setup(), index = PDO number
-  struct PdoPending {
-    std::vector<PdoParams> rpdos;
-    std::vector<PdoParams> tpdos;
-  };
-  std::unique_ptr<PdoPending> pdo_pending_;
-  // from setup() on, exact size (the OD records point into them), index = PDO number
-  FixedVector<PdoParams> rpdos_;
-  FixedVector<PdoParams> tpdos_;
-  uint8_t tpdo_comm_highest_{5};
-  uint8_t rpdo_comm_highest_{5};
+  size_t pdo_count_() const { return this->rpdo_count_ + this->tpdo_count_; }
+  bool has_pdos_() const { return this->pdo_count_() > 0; }
+  // RPDOs, then TPDOs
+  PdoParams *pdos_{nullptr};
+  uint8_t rpdo_count_{0};
+  uint8_t tpdo_count_{0};
+  bool pdo_not_reserved_{false};  // configure_*pdo() for a PDO request_pdos() didn't reserve: setup() fails
 #endif
 
 #ifdef USE_CANOPEN_PDO_STORAGE
-  // --- PDO parameter storage, 0x1010 / 0x1011 (pdo_storage.cpp, enable_pdo(storage=True)) ---
+  // --- PDO parameter storage, 0x1010 / 0x1011 (pdo_storage.cpp, request_pdos(storage=True)) ---
   // add_pdo_storage_od_() loads the stored parameters, so it runs before the PDO records are added
   void add_pdo_storage_od_();
   bool init_pdo_storage_();
@@ -495,19 +493,14 @@ class CANopenComponent : public Component {
   bool restore_pdo_defaults_();
   static ODR_t storage_store(CO_storage_entry_t *entry, CO_CANmodule_t *module);
   static ODR_t storage_restore(CO_storage_entry_t *entry, CO_CANmodule_t *module);
-  bool pdo_storage_{false};  // 0x1010 / 0x1011 exist (PDOs and preferences)
-  // sub 1 (all) and 2 (communication); bit 0: saves on command / restores
-  uint8_t storage_highest_sub_{2};
-  std::array<uint32_t, 2> store_caps_{1, 1};
-  std::array<uint32_t, 2> restore_caps_{1, 1};
   CO_storage_t storage_{};
   CO_storage_entry_t storage_entry_{};
-  // the stored RPDO and TPDO parameters, and a marker that they are valid (cleared by "load")
-  ESPPreferenceObject rpdo_pref_;
-  ESPPreferenceObject tpdo_pref_;
+  // the stored PDO table, and a marker that it is valid (cleared by "load")
+  ESPPreferenceObject pdo_pref_;
   ESPPreferenceObject pdo_valid_pref_;
-  uint32_t pdo_storage_key_{0};  // set_pdo_storage_key()
-  uint32_t pdo_fingerprint_{1};  // the preference key, also the valid marker's value (never PDO_STORE_INVALID)
+  // set_pdo_storage_key() until setup(), then the preference key and the valid marker's value (never
+  // PDO_STORE_INVALID)
+  uint32_t pdo_fingerprint_{0};
 #endif
 };
 

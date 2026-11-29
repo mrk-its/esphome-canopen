@@ -168,7 +168,7 @@ A few rules:
   that the bus is terminated, and that MQTT discovery is enabled. can2mqtt logs a `node_id: .., device name: ..`
   line for every node it detects.
 * **Build fails with an error about `send_data`**: your ESPHome is too old, see [What you need](#what-you-need).
-* **`canopen` component lacks enable_pdo, ...**: the `canopen` component of your ESPHome isn't complete yet; load
+* **`canopen` component lacks request_pdos, ...**: the `canopen` component of your ESPHome isn't complete yet; load
   `canopen` from this repository too (drop the `components:` filter, or list `[canopen, canopen_entities]`).
 * **Node gets slow or drops frames**: at `DEBUG` the `canbus` component logs every received frame. Over a serial
   console that is slower than the bus, so set `logger: logs: canbus: INFO`.

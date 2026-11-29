@@ -58,10 +58,15 @@ Where to continue (2026-11-28):
   vs `canopen-full` = exactly PRs 7-8) onto the squash; conflicts only in `__init__.py` (`enable_sdo_block()` kept
   next to `_enable_pdo()`), the `canopen.h` class comment and the tests' imports / `override_manifest()`. The OTA
   platform now declares its objects: `request_od(records=4, record_subs=8, handlers=2)` (asserted in
-  `test_ota_codegen`). 207 C++ + 65 Python tests pass. **Not synced here yet:** `canopen_entities` still calls
-  `canopen.enable_pdo()` and adds OD entries without `request_od()` (entity records, remote state slots, 0x2001 /
-  0x3001 / 0x3002, remote logs, its OTA): port it to `request_pdos(hub, rpdos=len(plan), tpdos=8)` and `request_od()`
-  counts from codegen first.
+  `test_ota_codegen`). 207 C++ + 65 Python tests pass; builds esp32-idf / esp8266-ard / rp2040-ard. Pushed
+  (`canopen-full` force-pushed, `canopen-full-backup6` pushed). Synced here, with `canopen_entities` ported:
+  `request_pdos(hub, rpdos=len(plan), tpdos=8)` and `request_od()` for every entry its `setup()` adds (counts in
+  `layout.od_counts()`: per entity 3 records / handlers, metadata subs an upper bound (all 4 strings counted, they're
+  only added when not empty); 0x2001 / 0x3001 / 0x3002; remote state slots; remote logs 0x3100 and the mapper's OTA
+  0x3000 declare theirs where they're created); `HUB_REQUIRED` checks `request_pdos` / `request_od`. 105 Python
+  tests (`test_codegen_od_and_pdo_tables`: `OdTable<6, 8, 37, 144, 25>` for the test node), builds
+  `esp8266_mapper.yaml` / `stm32l4_canopen.yaml` / `stm32l4_biuro_switch.yaml` / `stm32l4_loopback.yaml`. Not run
+  on hardware yet (the hub logs an OD overflow at setup and its usage in `dump_config()`).
 - **Mapper:** open points at the end of "Hub for the entity mapper"; sizes vs the old component in "Size comparison".
 - **Repo layout** (2026-11-01, `canopen_entities`): `components/` holds only `canopen_entities` (moved from
   `components_next`); the old component (`components/canopen`, canopen-stack) and `components_next/canopen` (a stale

@@ -171,3 +171,28 @@ def test_state_kinds(domain, caps, size, kinds):
     assert layout.entity_state_kinds(domain, caps, size) == kinds
     assert layout.entity_states(domain, caps, size) == [(n, s) for n, s, _ in kinds]
     assert all(kind in layout.KIND_CODES for _, _, kind in kinds)
+
+
+@pytest.mark.parametrize(
+    "domain, size, states, subs",
+    [
+        # metadata: sub 0 + 4 strings; states and commands: sub 0 + one per state each
+        ("binary_sensor", None, 1, 5 + 4),
+        ("sensor", 4, 1, 5 + 4),
+        # min / max for 1 / 2 byte values
+        ("sensor", 2, 1, 7 + 4),
+        # number limits (min / max / step)
+        ("number", None, 1, 8 + 4),
+        ("number", 1, 1, 10 + 4),
+        ("light", None, 3, 5 + 8),
+    ],
+)
+def test_entity_od_record_subs(domain, size, states, subs):
+    assert layout.entity_od_record_subs(domain, size, states) == subs
+
+
+def test_od_counts():
+    # the node's records only: 0x2001 (sub 0), 0x3002, 0x3001 (with a handler)
+    assert layout.od_counts([], 0) == (3, 5, 1)
+    # a switch and two remote state slots (a record of 2 subs and a handler each)
+    assert layout.od_counts([("switch", None, 1)], 2) == (3 + 3 + 2, 5 + 9 + 1 + 4, 1 + 3 + 2)

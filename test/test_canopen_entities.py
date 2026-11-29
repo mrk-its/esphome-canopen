@@ -181,6 +181,34 @@ def test_codegen(tmp_path):
 
 
 @needs_esphome
+@needs_esphome
+def test_codegen_od_and_pdo_tables(tmp_path):
+    """The hub's OD and PDO table, sized at codegen from request_od() / request_pdos()."""
+    main_cpp, _ = generate(tmp_path, ENTITIES)
+    # 8 TPDOs (can2mqtt reads all of them), no RPDOs
+    assert re.search(r"can_hub->set_pdo_table\(\w+, 0, 8\);", main_cpp)
+    # entity record subs (metadata with 4 strings + min / max + number limits, states, commands): sensor 9, sized
+    # sensor 11, binary sensor 9, switch 9, number 14, light 11 (state, brightness), cover 11 (state, position),
+    # alarm 9 = 83; plus 0x2001 (9), 0x3002 (2), 0x3001 (2)
+    mapper = (3 * 8 + 3, 83 + 9 + 2 + 2, 3 * 8 + 1)
+    assert layout.od_counts(
+        [
+            ("sensor", None, 1),
+            ("sensor", 1, 1),
+            ("binary_sensor", None, 1),
+            ("switch", None, 1),
+            ("number", 2, 1),
+            ("light", None, 2),
+            ("cover", None, 2),
+            ("alarm_control_panel", None, 1),
+        ],
+        0,
+    ) == mapper
+    # the hub's own: 6 vars, 0x1018 / 0x1200 (8 subs); per TPDO a mapping array and a record of 5 subs
+    vars_, arrays, records, record_subs, handlers = 6, 8, 2 + 8 + mapper[0], 8 + 8 * 5 + mapper[1], mapper[2]
+    assert f"static canopen::OdTable<{vars_}, {arrays}, {records}, {record_subs}, {handlers}> " in main_cpp
+
+
 def test_codegen_od_writer_off(tmp_path):
     """Without the OD writer TPDO 7 is free for entities."""
     main_cpp, _ = generate(tmp_path, [{"id": "temp", "index": 1, "tpdo": 7}], od_writer=False)
@@ -635,7 +663,7 @@ def test_partial_hub(tmp_path):
     init = hub / "canopen" / "__init__.py"
     source = init.read_text(encoding="utf-8")
     for old, new in (
-        ("def enable_pdo(", "def _no_enable_pdo("),
+        ("def request_pdos(", "def _no_request_pdos("),
         ("def enable_sdo_block(", "def _no_enable_sdo_block("),
         ("CONF_SDO_BLOCK_SIZE", "_NO_SDO_BLOCK_SIZE"),
     ):
@@ -649,7 +677,7 @@ def test_partial_hub(tmp_path):
     result = run_esphome(tmp_path, "config")
     assert result.returncode != 0
     output = result.stdout + result.stderr
-    assert "lacks enable_pdo, enable_sdo_block, CONF_SDO_BLOCK_SIZE" in output
+    assert "lacks request_pdos, enable_sdo_block, CONF_SDO_BLOCK_SIZE" in output
     assert "github://mrk-its/esphome-canopen" in output
 
 
