@@ -1512,6 +1512,18 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
 - **Checks:** 191 C++ + 63 Python tests; builds esp32-idf / esp8266-ard / rp2040-ard (CANopenNode's two known
   `-Wtype-limits` warnings, IDF's legacy TWAI warning); clang-tidy esp32-idf-tidy on `canopen.cpp` and the test clean;
   pre-commit clean. Hardware: the house dimmers (ESP32-S3, ESP-IDF) on the `canopen-full` hub load firmware with it.
+- **Copilot review (2026-11-29, 4 threads, all answered and resolved):** fixed as one commit (`canopen-full`
+  `04dba430f5`, cut `b13afa80a6`, a second commit on the cut, pushed): (1) `enable_sdo_block()` reads hubs with
+  `_hub_configs()` and raises for an effective size outside 1..127 (`test_enable_sdo_block_out_of_range`); (2) block
+  uploads went one segment per loop pass (CANopenNode sends one per `CO_SDOserver_process()`, no frame comes in until the
+  block ends: ~0.44 kB/s at the 16 ms loop): `send_upload_block_()` after `CO_process()` sends the rest of the block
+  while the bus takes the frames (`CO_CANsend()` sends at once while nothing is queued; a refused segment stays queued
+  and stops it), so remote logs' "a block goes out back to back" holds again (`UploadBlockInOnePass`,
+  `UploadBlockWaitsForTheBus`, both fail without the burst); (4) `WrongCrcAborts` checks reply sizes. Declined (3): a
+  lost last segment of a block waits for the 700 ms block timeout, longer than python-canopen's 300 ms default
+  (`_block_ack()` aborts on a timeout); the client chooses its timeout (can2mqtt's add-on: 2 s), a shorter server timeout
+  would abort slow clients; the docs PR got the sentence (esphome-docs `50e9ffb90`). 210 C++ tests on `canopen-full`,
+  193 + 65 Python on the cut, builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean. Hub copy synced here.
 - **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
   `da6d79a0b` on `next` `9e75386b3`, worktree `~/.cache/esphome-docs-wt/pr7`): `sdo_block_size`, in the options
   rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285, open), which
