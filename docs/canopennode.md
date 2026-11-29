@@ -1563,6 +1563,15 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `tx_enqueue_timeout`, no non-blocking canbus send), the ack timeout before a huge block drains (needs < ~20 kbit/s, a
   client block > ~70 and a queue that deep). 213 C++ / 68 Python on `canopen-full`, 196 / 66 on the cut, builds,
   clang-tidy clean. Hub copy synced here.
+- **bdraco's commits and Copilot's fourth review (2026-11-29, 17:41-18:03):** bdraco pushed to the cut `5704a5cb24`
+  (CRC straight to `crc16be()` with a `static_assert` on the buffer size, `crc16_ccitt_single()` dropped as unused,
+  state check first in the burst, the range check in `enable_sdo_block()` dropped: CANopenNode's `#error` covers it)
+  and `c274b71efe` (block tests share setup / helpers, downloads in one table, `block_size_differs` in the invalid
+  config list); both ported to `canopen-full` (`e3765b5b23`, `8e8823ebec`). Copilot's three threads (range check, the
+  burst outside `processing_`, an unchecked reply) were answered by bdraco himself: declined / fixed in `7959badba2`
+  (guard around the call in `loop()`). Ours: the regression test `NmtCommandDuringTheBurstWaits` (cut `72837b2239`;
+  without the guard the segments go 1, 2, 3, 5, 4), noted in the guard thread; `canopen-full` `6213ddc8ee` matches the
+  cut's guard. esphbot approved again (17:49). All threads resolved. Hub copy synced here.
 - **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
   `da6d79a0b` on `next` `9e75386b3`, worktree `~/.cache/esphome-docs-wt/pr7`): `sdo_block_size`, in the options
   rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285), which rewrite
