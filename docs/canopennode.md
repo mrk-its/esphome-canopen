@@ -1545,6 +1545,18 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   of PR 7 are resolved. 213 C++ tests on
   `canopen-full`, 196 + 65 Python on the cut, builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean (a
   NOLINT for CANopenNode's `blockLength` parameter name). Hub copy synced here.
+- **Copilot's third review (2026-11-29 17:13; esphbot approved at 17:09):** fixed as one commit (`canopen-full`
+  `58ead30e03`, cut `0950264f2e`, fourth commit on the cut, pushed): the burst runs only from `loop()` (it ran after
+  every `process_node_()`, so a receive backlog in one canbus pass could start several 10 ms bursts; thread resolved;
+  `UploadBlockInOnePass` now checks one segment after the start frame, the block after `loop()`); it stops at half
+  another local node's queue (`LOCAL_QUEUE_SIZE / 2`, room for frames sent before that node drains;
+  `UploadBlockWaitsForLocalNodes`); `enable_sdo_block()` takes `int()` (`cv.int_range` passes YAML `true` as a bool,
+  which made `-DCO_CONFIG_SDO_SRV_BLKSIZE=True`; `test_enable_sdo_block_bool_size`). Each check fails with its fix
+  reverted. Declined (one PR comment, #issuecomment-7259834162, with the two fixes): backpressure in the shared transmit
+  path (keeps the loopback's lose-and-count rule), a single blocking send past the budget (any frame waits up to
+  `tx_enqueue_timeout`, no non-blocking canbus send), the ack timeout before a huge block drains (needs < ~20 kbit/s, a
+  client block > ~70 and a queue that deep). 213 C++ / 68 Python on `canopen-full`, 196 / 66 on the cut, builds,
+  clang-tidy clean. Hub copy synced here.
 - **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
   `da6d79a0b` on `next` `9e75386b3`, worktree `~/.cache/esphome-docs-wt/pr7`): `sdo_block_size`, in the options
   rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285), which rewrite
