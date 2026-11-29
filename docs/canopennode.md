@@ -1524,6 +1524,19 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   (`_block_ack()` aborts on a timeout); the client chooses its timeout (can2mqtt's add-on: 2 s), a shorter server timeout
   would abort slow clients; the docs PR got the sentence (esphome-docs `50e9ffb90`). 210 C++ tests on `canopen-full`,
   193 + 65 Python on the cut, builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean. Hub copy synced here.
+- **Copilot's second review (2026-11-29 16:13, on the burst):** fixed as one commit (`canopen-full` `23b225ae64`, cut
+  `4e776f1789`, third commit on the cut, pushed): the burst ends after `UPLOAD_BURST_US` (10 ms; esp32_can sends may
+  wait up to `tx_enqueue_timeout`, a whole block could hold the loop and be charged to the SDO timer;
+  `UploadBurstIsTimeBounded`) and while another local node's 16-frame queue is full (`local_queue_full_()`;
+  `UploadBlockWaitsForLocalNodes`, 32 segments, none lost); both tests fail without their check. The previously missed
+  point (no thread): CANopenNode's CRC table (512 B, RAM on ESP8266) replaced by `CO_CONFIG_CRC16=0x03` and
+  `crc16_ccitt()` / `crc16_ccitt_single()` on `esphome::crc16be()` in `canopen.cpp` (`Crc16Ccitt`; only our 87-byte
+  function in the ESP8266 image); answered in #issuecomment-7259147047. Both threads resolved. **Open:** thread
+  4732150115 (MCP2515: equal-priority TX buffers go highest-numbered first, so three frames in flight can reorder
+  same-ID segments): a driver bug, to be fixed in a separate `[mcp2515]` PR (TXP priorities preserving send order, or
+  `ERROR_ALLTXBUSY` when that isn't possible); not created yet (user), thread unanswered. 213 C++ tests on
+  `canopen-full`, 196 + 65 Python on the cut, builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean (a
+  NOLINT for CANopenNode's `blockLength` parameter name). Hub copy synced here.
 - **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
   `da6d79a0b` on `next` `9e75386b3`, worktree `~/.cache/esphome-docs-wt/pr7`): `sdo_block_size`, in the options
   rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285, open), which
