@@ -65,8 +65,10 @@ Where to continue (2026-11-28):
   only added when not empty); 0x2001 / 0x3001 / 0x3002; remote state slots; remote logs 0x3100 and the mapper's OTA
   0x3000 declare theirs where they're created); `HUB_REQUIRED` checks `request_pdos` / `request_od`. 105 Python
   tests (`test_codegen_od_and_pdo_tables`: `OdTable<6, 8, 37, 144, 25>` for the test node), builds
-  `esp8266_mapper.yaml` / `stm32l4_canopen.yaml` / `stm32l4_biuro_switch.yaml` / `stm32l4_loopback.yaml`. Not run
-  on hardware yet (the hub logs an OD overflow at setup and its usage in `dump_config()`).
+  `esp8266_mapper.yaml` / `stm32l4_canopen.yaml` / `stm32l4_biuro_switch.yaml` / `stm32l4_loopback.yaml`. On the
+  nucleo (`stm32l4_biuro_switch.yaml`, 2026-11-29): boots operational, no errors, `OD: vars 6/6, arrays 9/9, records
+  18/18, subs 75/75, handlers 5/5` (filled exactly: no entities there, so the metadata upper bound isn't exercised),
+  `PDOs reserved: 1 RPDO, 8 TPDO`.
 - **Mapper:** open points at the end of "Hub for the entity mapper"; sizes vs the old component in "Size comparison".
 - **Repo layout** (2026-11-01, `canopen_entities`): `components/` holds only `canopen_entities` (moved from
   `components_next`); the old component (`components/canopen`, canopen-stack) and `components_next/canopen` (a stale
