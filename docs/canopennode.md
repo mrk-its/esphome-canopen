@@ -2038,13 +2038,13 @@ Like for like at idle (without the inflate buffer, with `CO_new()`): ESP8266 ~7.
   preferences on ESP8266, or a hub helper the components call. Left out of the user docs for now (ESP8266 isn't a
   priority, 2026-10-31).
 
-### CANopenNode fork: SDO buffer from the block size, PDO warning (2026-11-29, not pushed)
+### CANopenNode fork: SDO buffer from the block size, PDO warning (2026-11-29, esphome-libs/CANopenNode#3)
 Branch `sdo-buffer-pdo-warning` in `~/repos/CANopenNode` (worktree `~/.cache/canopennode-wt`, on `esphome/esphome`
 `4bb7e5c`): `b9028bd` the SDO server buffer defaults to `CO_CONFIG_SDO_SRV_BLKSIZE * 7 + 2` (at least 32) with block
 transfer, the build check requires that much (was a fixed 900), `CO_driver_target.h` no longer pins it at 32, and a
 block upload asking for more segments than the buffer holds gets `CO_SDO_AB_BLOCK_SIZE` (so the block size caps uploads
 too); `7824602` `#if CO_xPDO_DEFAULT_CANID_COUNT > 0` around the predefined PDO CAN-ID branch (the two `-Wtype-limits`
-warnings with count 0). Tests: hub C++ tests against the branch without the 900 flag: 212/213, the failure is the
+warnings with count 0); `dec8f0a` version 4.1.0-esphome.3. Pushed to esphome-libs, PR #3 against `esphome`. Tests: hub C++ tests against the branch without the 900 flag: 212/213, the failure is the
 expected upload cap (`UploadBlockWaitsForLocalNodes` asks for 32-segment upload blocks at block size 16). Nucleo
 (`stm32l4_biuro_switch.yaml`, `sdo_block_size: 60`; SWD was dead, so all images went over CAN OTA): CANopenNode heap
 5116 -> 4636 B (-480, the 900 -> 422 buffer); OTA into the old firmware 5009 / 4831 B/s, into the new one 4936 B/s, no
