@@ -1533,8 +1533,13 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   `crc16_ccitt()` / `crc16_ccitt_single()` on `esphome::crc16be()` in `canopen.cpp` (`Crc16Ccitt`; only our 87-byte
   function in the ESP8266 image); answered in #issuecomment-7259147047. Both threads resolved. **Open:** thread
   4732150115 (MCP2515: equal-priority TX buffers go highest-numbered first, so three frames in flight can reorder
-  same-ID segments): a driver bug, to be fixed in a separate `[mcp2515]` PR (TXP priorities preserving send order, or
-  `ERROR_ALLTXBUSY` when that isn't possible); not created yet (user), thread unanswered. 213 C++ tests on
+  same-ID segments): a driver bug, reported as esphome/esphome#23512 (2026-11-29, instead of a PR, user's choice) with
+  the proposed fix: a frame loaded behind waiting ones gets a lower TXP than all of them (written with TXREQ in one
+  bit-modify), `ERROR_ALLTXBUSY` while a waiting frame has TXP 0. Implemented and tested on local branch
+  `mcp2515-tx-order` (`7233ab38b0` on `upstream/dev` `188071c0f6`, not pushed; worktree `~/.cache/esphome-wt/mcp2515`):
+  gtest `tests/components/mcp2515/mcp2515_tx_order_test.cpp` with an emulated chip behind the software SPI bus (as the
+  sx127x tests), 4 cases, 3 fail on the old driver; builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean. No
+  MCP2515 hardware tested. PR 7's thread still unanswered. 213 C++ tests on
   `canopen-full`, 196 + 65 Python on the cut, builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean (a
   NOLINT for CANopenNode's `blockLength` parameter name). Hub copy synced here.
 - **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
