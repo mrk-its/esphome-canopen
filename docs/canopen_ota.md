@@ -251,9 +251,11 @@ From can2mqtt 0.2.13-b7's log, 2026-11-29 (all five dimmers updated, some twice)
 - Interrupted upload and recovery, by accident: dimmer4 (55) at 11:29, after all 320,256 bytes were sent, the node
   aborted the block end with `0x06070012` ("length of service parameter too high"), flash status `0x00000001` (still in
   progress, no error: the abort came from CANopenNode, not from `ProgramDownload`). can2mqtt reported the failure; the
-  retry at 11:30 (stop, clear, the image again) went through and the image was verified and started. Cause not found:
+  retry at 11:30 (stop, clear, the image again) went through and the image was verified and started. Cause not confirmed:
   CANopenNode sends that abort at the block end when it counted more bytes than the client indicated, so something
   in that block was likely counted twice. Not seen in the other eight CiA 302-3 uploads that day.
+  Likely a sub-block accepted twice after a sub-block timeout:
+  [issues/sdo-block-download-duplicate-subblock.md](issues/sdo-block-download-duplicate-subblock.md).
 
 ## Open questions
 
@@ -262,4 +264,4 @@ From can2mqtt 0.2.13-b7's log, 2026-11-29 (all five dimmers updated, some twice)
   the old path once; can2mqtt picks the path per node, so nothing special is needed. Seen working on ESP32 (dimmer3,
   dimmer5, 2026-11-29, "In use"); not yet on Zephyr (the stm32 nodes, the nucleo).
 - The `0x06070012` abort at the block end on dimmer4 (2026-11-29, "In use"): one of nine uploads that day, recovered
-  by a retry.
+  by a retry. Analysis: [issues/sdo-block-download-duplicate-subblock.md](issues/sdo-block-download-duplicate-subblock.md).
