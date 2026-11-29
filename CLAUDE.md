@@ -26,9 +26,9 @@ Current split (2026-11-05, "SDO client only first", 8 PRs): PR 1 = the hub witho
 `sdo_read` / `sdo_write`), PR 2 raw frames + heartbeat / EMCY triggers, PR 3 the node core (`USE_CANOPEN_NODE`) +
 loopback. PR 1 (esphome/esphome#22410, cut on `canopen-pr1-sdo-client`) is **merged upstream** (2026-11-24,
 squash `206bb68485`); its docs PR esphome/esphome.io#8059 is merged too (2026-11-25, squash `d3f9241e3` on `next`). `canopen-full` in `../esphome` is rebuilt
-on `upstream/dev` (`801d7d2dc3`, PR 6's squash) as one commit "PRs 7-8 on top of PR 6 (to be split)" (`832399bed4`,
-2026-11-29; `git diff upstream/dev canopen-full` = PRs 7-8); the history before is `canopen-full-backup6` (older:
-`canopen-full-backup5`, `-backup4`, `-backup3`, `-backup2`), both pushed; the hub copy here is synced to it. PR 2 (esphome/esphome#23266, cut on
+on `upstream/dev` (`db3a477845`, PR 7's squash) as one commit "PR 8 (OTA) and CANopenNode 4.1.0-esphome.3 on top of PR 7
+(to be split)" (`d9fdfe9e41`, 2026-11-29; `git diff upstream/dev canopen-full` = PR 8 + the 4.1.0-esphome.3 switch); the
+history before is `canopen-full-backup7` (older: `-backup6` ... `-backup2`), both pushed; the hub copy here is synced to it. PR 2 (esphome/esphome#23266, cut on
 `canopen-pr2-frames`) is **merged upstream** (2026-11-25, squash `29f8ea8e39`, identical to the cut head
 `79dc2e5ede`); its docs PR esphome/esphome.io#8243 is merged too (2026-11-25, squash `67bb87134` on `next`, with a
 paragraph by bdraco on the frame listener's callback and `context`). PR 3 (the node core + loopback,
@@ -51,7 +51,7 @@ developer docs (the "PDOs" section of esphome/developers.esphome.io#382) are mer
 head `72837b2239` with bdraco's commits) is **merged upstream** (2026-11-29, squash `db3a477845`, same canopen tree as the cut head);
 its user docs esphome/esphome.io#8304 are merged too, the developer docs esphome/developers.esphome.io#387 still open ("PR 7 as cut").
 The MCP2515 TX order fix esphome/esphome#23513 (bdraco's TXB2-down rework) is merged too. CANopenNode 4.1.0-esphome.3
-(esphome-libs/CANopenNode#3: SDO buffer from the block size) is released and pinned on `canopen-full` `0b8c200851`, not upstream yet. The cut's history and test
+(esphome-libs/CANopenNode#3: SDO buffer from the block size) is released and pinned on `canopen-full` (since `0b8c200851`), not upstream yet. The cut's history and test
 results: `docs/canopennode.md`, "PR 1 as cut". Fixes go to `canopen-full` first, then into the open PR's cut. Before work in `../esphome` or `../esphome-docs`, read their AGENTS.md / CLAUDE.md
 (conventions, `node script/lint.mjs` for the docs).
 OTA in the hub on CiA 302-3 program download objects (`0x1F50`/`0x1F51`/`0x1F56`/`0x1F57`) instead of the mapper's `0x3000`:
@@ -142,7 +142,9 @@ temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used
   `:7` is missing). Only a speed choice on the CANopenNode hub: its upload burst sends what the controller takes, a
   refused segment stays queued in CANopenNode and goes out with the next loop pass (canopen-stack lost it, hence the
   old "must fit the TX queue" rule). Exception: MCP2515 without esphome/esphome#23513 (3 frames in its TX buffers can
-  reorder): 2. Not capped by the hub's `sdo_block_size` (a download cap; the 900-byte buffer takes 127 segments).
+  reorder): 2. Capped by the hub's `sdo_block_size` since CANopenNode 4.1.0-esphome.3: the SDO buffer is one block
+  (`sdo_block_size` * 7 + 2), and a larger upload block request gets "invalid block size" (no check in
+  `canopen_entities` yet).
 - Download block size (`sdo_block_size`): must fit the RX side; on an MCP2515 2 (two RX buffers, polled from the main
   loop, no interrupt pin).
 
