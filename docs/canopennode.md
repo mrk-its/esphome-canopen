@@ -1540,7 +1540,11 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   esphome/esphome#23513, "fixes" the issue; Copilot's one thread (the refusal test had all buffers busy) fixed in
   `76c1e31631` and resolved; bdraco merged `dev` into the branch (`485f7e9241`); esphbot approved with one
   suggestion (spell out the trade-off: refusals with buffers free, `canbus.send` doesn't retry), done in `9feb4f042e`
-  (code comment + description), answered in #issuecomment-7259875159; worktree `~/.cache/esphome-wt/mcp2515`):
+  (code comment + description), answered in #issuecomment-7259875159. bdraco then reworked the fix (`81726a4593`,
+  merged as `47998a46f3`, description rewritten by him): no TXP changes, all buffers at TXP 0, load from TXB2 down
+  (each frame just below the lowest-numbered waiting one), refuse while TXB0 waits, one READ STATUS per send (the
+  emulator answers READ STATUS); at most three frames in a row. Our `ESP_LOGV` on that refusal (esphbot's optional
+  suggestion, logged each time, not once): `06250e4cab`; worktree `~/.cache/esphome-wt/mcp2515`):
   gtest `tests/components/mcp2515/mcp2515_tx_order_test.cpp` with an emulated chip behind the software SPI bus (as the
   sx127x tests), 4 cases, 3 fail on the old driver; builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean. No
   MCP2515 hardware tested. PR 7's thread answered as a decline pointing to the issue and resolved: all review threads
