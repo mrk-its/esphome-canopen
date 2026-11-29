@@ -197,7 +197,6 @@ def test_codegen(tmp_path):
 
 
 @needs_esphome
-@needs_esphome
 def test_codegen_od_and_pdo_tables(tmp_path):
     """The hub's OD and PDO table, sized at codegen from request_od() / request_pdos()."""
     main_cpp, _ = generate(tmp_path, ENTITIES)
@@ -225,6 +224,7 @@ def test_codegen_od_and_pdo_tables(tmp_path):
     assert f"static canopen::OdTable<{vars_}, {arrays}, {records}, {record_subs}, {handlers}> " in main_cpp
 
 
+@needs_esphome
 def test_codegen_od_writer_off(tmp_path):
     """Without the OD writer TPDO 7 is free for entities."""
     main_cpp, _ = generate(tmp_path, [{"id": "temp", "index": 1, "tpdo": 7}], od_writer=False)
