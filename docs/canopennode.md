@@ -1587,6 +1587,17 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   local-nodes test at 16 segments): `canopen-full` `0b8c200851`, for a small follow-up PR. `canopen-full` vs
   `upstream/dev` = PR 8 (OTA) + that.
 
+#### CANopenNode 4.1.0-esphome.3 follow-up (2026-11-29, esphome/esphome#23523)
+- **Branch:** `canopen-canopennode-3` (mrk-its/esphome, `fc21fa90cd`, one commit "[canopen] Size the SDO server buffer
+  from sdo_block_size (CANopenNode 4.1.0-esphome.3)") on `upstream/dev` `db3a477845` (PR 7's squash), the cherry-pick
+  of `canopen-full`'s `0b8c200851`. Worktree `~/.cache/esphome-wt/cno3`. +33 / -19 in 5 files: the pin (hub +
+  `platformio.ini`), no `-DCO_CONFIG_SDO_SRV_BUFFER_SIZE=900` (also out of `defines.h`), the docstring, the codegen test
+  (no buffer flag), `UploadBlockLargerThanTheBufferRefused`, the local-nodes test at 16 segments.
+- **Checks:** 64 Python + 197 C++ tests; builds esp32-idf (4.1.0-esphome.3 from the Espressif registry, no more
+  `-Wtype-limits` warnings), esp8266-ard, rp2040-ard; clang-tidy on the test clean. Hardware: the nucleo results above.
+- **Docs:** esphome/esphome.io#8306 (esphome-docs `canopen-sdo-buffer` on `next`, worktree `~/.cache/esphome-docs-wt/cno3`):
+  one block in RAM (7 bytes per frame plus 2) instead of "about 900 bytes", upload blocks capped; linked in #23523.
+
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):
   docs commit `4e1c43c3a` on `canopen-pr4-monitor-nmt` (pushed), answered on the PR (#issuecomment-7238592396). Item 3
