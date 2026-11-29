@@ -23,10 +23,11 @@ canopen_entities:
   returns to `level:` (and an upload the host abandoned is given up). The recorded lines are kept. `never`: a host's
   level stays until it writes another one or the node reboots.
 * `block_size` (Optional, int, 1..127, default=3): frames per SDO block of a log upload (can2mqtt requests it). The
-  node sends a block back to back, so it must fit the canbus TX queue next to frames that may already be waiting (up
-  to 8 TPDOs and a heartbeat); frames that don't fit are lost and each loss costs an SDO timeout (2 s) and a
-  retransmit. The default fits CAN controllers without a software queue (3 TX mailboxes). With `zephyr_can`'s
-  `tx_buffer_size: 16` use about 7, with 32 about 23.
+  node sends as much of a block as the CAN controller takes right away and the rest in the following loop passes: a
+  frame the controller refuses (TX queue full) waits in the node, nothing is lost. So the block size only sets the
+  speed: a larger block saves acknowledgement round trips. On an MCP2515 use `2` unless your ESPHome has
+  [esphome/esphome#23513](https://github.com/esphome/esphome/pull/23513): before it, three frames waiting in its TX
+  buffers could go out of order, and the host requests them again.
 
 Requires `logger:`. Without `remote_logs:` the feature costs nothing (no code, no RAM). Remote logs use SDO block
 transfer, which `canopen_entities` turns on (with `sdo_block_size: 16` if `canopen:` doesn't set it).

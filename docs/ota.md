@@ -26,7 +26,8 @@ ota:
 
 CAN OTA uses SDO block transfer with `sdo_block_size` frames per block (an option of `canopen:`, 16 if not set, see
 [Configuration](configuration.md#canopen-options)). A block arrives back to back, so it has to fit the node's canbus
-RX queue. If the upload is very slow, see [Troubleshooting](../README.md#troubleshooting).
+RX queue (on an MCP2515 use `2`, its two receive buffers). If the upload is very slow, see
+[Troubleshooting](../README.md#troubleshooting).
 
 On ESP32 / ESP8266 the node asks for a zlib-compressed image (OD `0x3000:5`), and can2mqtt compresses it on the fly.
 

@@ -57,7 +57,9 @@ segmented and block paths), so the host always reads `:2` first.
   ignores send errors (`(void)COIfCanSend`; our `DrvCanSend` returns 0 even when `send_data` fails), so every segment
   that doesn't fit the node's TX queue is silently lost (and costs an SDO timeout + retransmit). Without a software
   queue only the controller's TX mailboxes hold frames: 3 on STM32 bxCAN / FDCAN (`zephyr_can` before the
-  esphomeplatformzephyr software TX queue, `tx_buffer_size`).
+  esphomeplatformzephyr software TX queue, `tx_buffer_size`). **Not on the CANopenNode hub** (since the port): a
+  segment the controller refuses stays queued in CANopenNode and goes out with the next loop pass (the hub's upload
+  burst stops there), so `block_size` no longer has to fit the TX queue; it only sets the speed.
 - **The block size is configured** as `remote_logs: block_size:` (default 3, the TX mailboxes) and advertised in
   `0x3100:7` Log Block Size; can2mqtt requests it (3 if `:7` is missing). The platform's TX queue isn't detected. Pick
   it so that a block goes out back to back, so it must fit the TX queue next to frames that may already be waiting (up to 8 TPDOs and a heartbeat): e.g. about 7 with `zephyr_can`'s default `tx_buffer_size: 16`, 23 with 32.

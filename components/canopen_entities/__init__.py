@@ -71,9 +71,9 @@ ESPHOME_PRODUCT_CODE = 0x6BDFA1D9
 ESPHOME_REVISION = 1
 
 # SDO block size (download cap) when the hub doesn't set sdo_block_size, for OTA and remote logs: a download block
-# arrives back to back, so it must fit the CAN receive queue (e.g. zephyr_can rx_buffer_size)
+# arrives back to back, so it must fit the CAN receive queue (e.g. zephyr_can rx_buffer_size; an MCP2515 holds 2)
 DEFAULT_SDO_BLOCK_SIZE = 16
-# frames per Log Data upload block without a software TX queue: the 3 TX mailboxes of bxCAN / FDCAN
+# frames per Log Data upload block: a speed choice (a segment the controller refuses waits in CANopenNode)
 DEFAULT_LOG_BLOCK_SIZE = 3
 LOG_TIMEOUT_NEVER = "never"
 
@@ -194,8 +194,8 @@ REMOTE_LOGS_SCHEMA = cv.Schema(
                 cv.Range(min=cv.TimePeriod(seconds=1), max=cv.TimePeriod(hours=1)),
             ),
         ),
-        # frames per SDO block of a Log Data upload, advertised in 0x3100:7: the node sends a block back to back, so
-        # it must fit the TX queue
+        # frames per SDO block of a Log Data upload, advertised in 0x3100:7 (can2mqtt requests it); the node sends
+        # what the controller takes and the rest in the next loop passes
         cv.Optional(CONF_BLOCK_SIZE, default=DEFAULT_LOG_BLOCK_SIZE): cv.int_range(
             min=1, max=127
         ),

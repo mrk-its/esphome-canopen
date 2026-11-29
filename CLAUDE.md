@@ -135,10 +135,13 @@ temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used
   `cancel_upload_()` and the long-line case in `on_log()`. Tag filter uses `ESPHOME_strcmp_P` (tags in flash on ESP8266).
 - No locking: log callbacks and SDO processing both run on the main loop. Nothing in `log_buffer.cpp` /
   `remote_logs.cpp` may log.
-- Log upload block size: `remote_logs: block_size:` (default 3 = STM32 TX mailboxes only), advertised in `0x3100:7`,
-  requested by can2mqtt (3 if `:7` is missing). The node sends a whole block back to back, so it must fit the TX
-  queue (not detected from the canbus platform). Not capped by the hub's `sdo_block_size` (a download cap; the
-  900-byte buffer takes 127 segments).
+- Log upload block size: `remote_logs: block_size:` (default 3), advertised in `0x3100:7`, requested by can2mqtt (3 if
+  `:7` is missing). Only a speed choice on the CANopenNode hub: its upload burst sends what the controller takes, a
+  refused segment stays queued in CANopenNode and goes out with the next loop pass (canopen-stack lost it, hence the
+  old "must fit the TX queue" rule). Exception: MCP2515 without esphome/esphome#23513 (3 frames in its TX buffers can
+  reorder): 2. Not capped by the hub's `sdo_block_size` (a download cap; the 900-byte buffer takes 127 segments).
+- Download block size (`sdo_block_size`): must fit the RX side; on an MCP2515 2 (two RX buffers, polled from the main
+  loop, no interrupt pin).
 
 ## Platform notes
 - Upstream ESPHome compatibility: the component must load on upstream ESPHome (ESP32/ESP8266 users) as well
@@ -164,8 +167,8 @@ temporarily (the `canopennode_path:` option was dropped 2026-11-25: nothing used
     the hub get the same flags.
   - `zephyr_can` RX queue defaults to 8 frames: set `rx_buffer_size` (max 64) to at least the SDO block size.
   - `zephyr_can` software TX queue (`tx_buffer_size`, default 16; esphomeplatformzephyr branch
-    `feature/zephyr-can-tx-queue`): without it only the 3 TX mailboxes hold outgoing frames. Size
-    `remote_logs: block_size:` to fit it (leave room for 8 TPDOs + heartbeat).
+    `feature/zephyr-can-tx-queue`): without it only the 3 TX mailboxes hold outgoing frames (on the CANopenNode hub
+    a refused frame waits in CANopenNode, so it only limits how much goes out per loop pass).
 
 ## Testing
 - `pytest test/`: Python tests, plus `test/test_logs.py`, which builds `test/logs/log_buffer_test.cpp` against

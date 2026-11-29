@@ -172,9 +172,10 @@ A few rules:
   `canopen` from this repository too (drop the `components:` filter, or list `[canopen, canopen_entities]`).
 * **Node gets slow or drops frames**: at `DEBUG` the `canbus` component logs every received frame. Over a serial
   console that is slower than the bus, so set `logger: logs: canbus: INFO`.
-* **OTA over CAN is very slow (seconds per KB)**: frames of an SDO block are being lost, and every loss costs a
-  2 s timeout. Lower `sdo_block_size` on `canopen:` (e.g. 16, the default with `canopen_entities`), or on
-  `zephyr_can` raise `rx_buffer_size` to at least the block size.
+* **OTA over CAN is very slow (seconds per KB)**: frames of an SDO block are being lost: each loss costs a
+  retransmission and, when the last frame of a block is lost, the node's 0.7 s block timeout. Lower `sdo_block_size`
+  on `canopen:` (e.g. 16, the default with `canopen_entities`; 2 on an MCP2515), or on `zephyr_can` raise
+  `rx_buffer_size` to at least the block size.
 * **`rx errors` on `zephyr_can`** point at the physical bus: stub length, termination, wiring.
 
 ## Support

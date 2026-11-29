@@ -37,7 +37,8 @@ its esphome.io page). The ones that matter for an entity node:
 * `on_nmt_state_change`, `nmt_startup`: this node's own NMT state.
 * `sdo_block_size` (Optional, int, 1..127): frames per block of an SDO block download. `canopen_entities` needs block
   transfer for OTA and remote logs; without this option it uses 16. A block arrives back to back, so it must fit the
-  canbus RX queue (e.g. `zephyr_can` `rx_buffer_size`).
+  canbus RX queue (e.g. `zephyr_can` `rx_buffer_size`). On an MCP2515 use `2`: it has two receive buffers, which
+  ESPHome reads from the main loop.
 * `hardware_version`, `device_name` (Optional, string): `0x1009` / `0x1008`. can2mqtt names the device after
   `device_name`, which defaults to the node's name.
 
