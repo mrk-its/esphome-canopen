@@ -1512,8 +1512,12 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
 - **Checks:** 191 C++ + 63 Python tests; builds esp32-idf / esp8266-ard / rp2040-ard (CANopenNode's two known
   `-Wtype-limits` warnings, IDF's legacy TWAI warning); clang-tidy esp32-idf-tidy on `canopen.cpp` and the test clean;
   pre-commit clean. Hardware: the house dimmers (ESP32-S3, ESP-IDF) on the `canopen-full` hub load firmware with it.
-- **Open:** the user docs PR (esphome.io, `sdo_block_size`; text on esphome-docs `canopen-full`), `enable_sdo_block()` on
-  the developers.esphome.io hub page; both linked as "to follow" in the description.
+- **Docs (2026-11-29, linked in #23502's description):** esphome/esphome.io#8304 (esphome-docs `canopen-pr7-sdo-block`
+  `da6d79a0b` on `next` `9e75386b3`, worktree `~/.cache/esphome-docs-wt/pr7`): `sdo_block_size`, in the options
+  rejected without `node_id`, the SDO server paragraph; written on `next` without PR 4's docs (#8285, open), which
+  rewrite the same rejected-options paragraph: rebase whichever merges second. esphome/developers.esphome.io#387
+  (`canopen-sdo-block` `592be4c` on `main` `b5e3f85`, worktree `~/.cache/devdocs-wt/pr7`): `enable_sdo_block()` in the
+  Python list, the release line, chunk sizes in the OD handler notes. Lint and builds pass.
 
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):

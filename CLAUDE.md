@@ -48,7 +48,7 @@ developer docs esphome/developers.esphome.io#382 (the hub's API page) are merged
 (`docs/canopennode.md`, "PR 5 as cut"). PR 6 (own PDOs + store / restore, esphome/esphome#23460, cut on `canopen-pr6-pdo-storage`, head `1050d3680f` with
 bdraco's 13 commits) is **merged upstream** (2026-11-29, squash `801d7d2dc3`, same canopen tree as the cut head); its
 developer docs (the "PDOs" section of esphome/developers.esphome.io#382) are merged too ("PR 6 as cut"). PR 7 (SDO server block transfer, `sdo_block_size`, esphome/esphome#23502, cut on `canopen-pr7-sdo-block`,
-`62c52fd9b9`) is open, its docs PRs still to do ("PR 7 as cut"). The cut's history and test
+`62c52fd9b9`) is open, with its docs PRs esphome/esphome.io#8304 and esphome/developers.esphome.io#387 ("PR 7 as cut"). The cut's history and test
 results: `docs/canopennode.md`, "PR 1 as cut". Fixes go to `canopen-full` first, then into the open PR's cut. Before work in `../esphome` or `../esphome-docs`, read their AGENTS.md / CLAUDE.md
 (conventions, `node script/lint.mjs` for the docs).
 OTA in the hub on CiA 302-3 program download objects (`0x1F50`/`0x1F51`/`0x1F56`/`0x1F57`) instead of the mapper's `0x3000`:
