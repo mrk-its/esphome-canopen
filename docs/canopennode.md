@@ -1536,7 +1536,8 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   same-ID segments): a driver bug, reported as esphome/esphome#23512 (2026-11-29, instead of a PR, user's choice) with
   the proposed fix: a frame loaded behind waiting ones gets a lower TXP than all of them (written with TXREQ in one
   bit-modify), `ERROR_ALLTXBUSY` while a waiting frame has TXP 0. Implemented and tested on local branch
-  `mcp2515-tx-order` (`7233ab38b0` on `upstream/dev` `188071c0f6`, not pushed; worktree `~/.cache/esphome-wt/mcp2515`):
+  `mcp2515-tx-order` (rebased to `8a4ce312eb` on `upstream/dev` `203bf849ef`, pushed to mrk-its and opened as
+  esphome/esphome#23513, "fixes" the issue; worktree `~/.cache/esphome-wt/mcp2515`):
   gtest `tests/components/mcp2515/mcp2515_tx_order_test.cpp` with an emulated chip behind the software SPI bus (as the
   sx127x tests), 4 cases, 3 fail on the old driver; builds esp32-idf / esp8266-ard / rp2040-ard, clang-tidy clean. No
   MCP2515 hardware tested. PR 7's thread answered as a decline pointing to the issue and resolved: all review threads
