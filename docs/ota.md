@@ -41,6 +41,16 @@ RX queue (on an MCP2515 use `2`, its two receive buffers). If the upload is very
 
 The image is sent uncompressed (about 3.2 KB/s on a 125 kbit/s bus with block size 16).
 
+## Security
+CANopen has no authentication: any device on the CAN bus can write the program download objects and so install
+firmware on the node. The `password` of `platform: esphome` doesn't apply here, and the CRC-32 only detects a damaged
+image. Use CAN OTA only on a bus where every connected device is trusted, unless the node checks image signatures:
+* ESP32: [`signed_ota_verification`](https://esphome.io/components/esp32/#signed-ota-verification) makes the node
+  refuse images not signed with a trusted key, whatever OTA method sends them.
+* Zephyr: MCUboot verifies the image's signature before it boots it, and keeps the old image if it fails. That is
+  authentication only with your own signing key: the build currently signs with MCUboot's sample key
+  (`bootloader/mcuboot/root-ec-p256.pem`), which is public, so anyone can sign an image the node accepts.
+
 ## Nodes with the old OTA (`0x3000`)
 Until 2026-11, `ota: - platform: canopen_entities` used manufacturer-specific objects at `0x3000` (with zlib
 compression on ESP32 / ESP8266). can2mqtt picks the protocol per node when it registers it, so a node still running
