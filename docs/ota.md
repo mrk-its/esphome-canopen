@@ -47,9 +47,19 @@ firmware on the node. The `password` of `platform: esphome` doesn't apply here, 
 image. Use CAN OTA only on a bus where every connected device is trusted, unless the node checks image signatures:
 * ESP32: [`signed_ota_verification`](https://esphome.io/components/esp32/#signed-ota-verification) makes the node
   refuse images not signed with a trusted key, whatever OTA method sends them.
-* Zephyr: MCUboot verifies the image's signature before it boots it, and keeps the old image if it fails. That is
-  authentication only with your own signing key: the build currently signs with MCUboot's sample key
-  (`bootloader/mcuboot/root-ec-p256.pem`), which is public, so anyone can sign an image the node accepts.
+* Zephyr: MCUboot verifies the image's signature before it boots it, and keeps the old image if it fails. Use your
+  own key pair: by default the build signs with MCUboot's sample key (`root-ec-p256.pem` in MCUboot's sources), which
+  is public, so anyone could sign an image the node accepts. One option sets both the key MCUboot verifies with and
+  the key the build signs with:
+  ```yaml
+  stm32:
+    framework:
+      kconfig_options:
+        SB_CONFIG_BOOT_SIGNATURE_KEY_FILE: /path/to/your-key.pem   # imgtool keygen -t ecdsa-p256 -k your-key.pem
+  ```
+  Keep the private key out of the repository. The key is built into MCUboot, and an OTA update replaces only the
+  application: flash the node once over SWD after setting it. Until then the node's MCUboot still has the sample key
+  and refuses images signed with yours (it keeps running the old one).
 
 ## Nodes with the old OTA (`0x3000`)
 Until 2026-11, `ota: - platform: canopen_entities` used manufacturer-specific objects at `0x3000` (with zlib

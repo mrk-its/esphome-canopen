@@ -1641,8 +1641,9 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   OTA and this platform (`6307e5e122` / `ddad2f6afb`, a separate commit: AGENTS.md wants shared code in its own PR,
   split it off if asked); authentication declined, docs `a3574adee` (Security: trusted bus, ESP32
   `signed_ota_verification`). Checks: 223 C++ / 110 Python tests, canopen esp8266-ard + esp32-idf, web_server
-  esp8266-ard, clang-tidy clean. Zephyr's MCUboot signs with the public sample key (`root-ec-p256.pem`): no
-  authentication on the fork until it takes your own key (`docs/ota.md`, Security).
+  esp8266-ard, clang-tidy clean. Zephyr: MCUboot signs with the public sample key (`root-ec-p256.pem`) by
+  default; your own key pair through `framework: kconfig_options: SB_CONFIG_BOOT_SIGNATURE_KEY_FILE` (`docs/ota.md`,
+  Security; not tried on a node yet, the house nodes still use the sample key).
 - **Open from `canopen_ota.md` "Before it goes out":** the objects against the CiA 302-3 text.
 
 #### Follow-ups of PR 4 (2026-11-28)
