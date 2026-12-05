@@ -1627,7 +1627,10 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   ESP32 CAN OTA, so PR 8 needs the fix (option 1 there) first or alongside. Confirmed with a forced 800 ms stall (4/4
   failed without the fix, 3/3 passed with it); fix PR esphome/esphome#23830 (branch `canopen-fix-block-timer`,
   `56a9dd6735`, worktree `~/.cache/esphome-wt/fixblk`; unit test `SlowWriteDoesNotEndTheNextBlock`), on `canopen-full`
-  as `ed85f374e8`.
+  as `ed85f374e8`. Copilot's review: option 1 holds back the heartbeat during a download into a handler slow on every
+  write; narrowed to option 2 (`2c77910e50`: only the sub-block timeout lengthened by the pass's `CO_process()` time,
+  test `SlowWritesKeepTheHeartbeat`), `canopen-full` `bb441bc4f7`, house hub `canopen-house-fix` `c69e3ee896`
+  (zrodlana `7906d9f`). The dimmer4 stall runs used option 1; option 2 is unit-tested only.
   (2) Interrupted upload on the cut's own code: a second build's install cut at 30% by restarting the can2mqtt add-on
   (`hassio.addon_restart`): dimmer4 kept running, can2mqtt re-registered it 8 s later (SDO reads fine), entities and
   light unchanged; the next install (stop, clear, image) succeeded from 0% (93.7 s, 3.2 kB/s), CRC verified, booted,

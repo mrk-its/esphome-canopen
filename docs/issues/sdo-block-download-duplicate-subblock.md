@@ -1,6 +1,8 @@
 # SDO block download: a sub-block accepted twice (abort `0x06070012` at the block end)
 
-Status: fixed in esphome/esphome#23830 (open, 2026-12-05; fix option 1, `canopen-full` `ed85f374e8`), confirmed on
+Status: fixed in esphome/esphome#23830 (open, 2026-12-05): first fix option 1, narrowed after review to fix option 2
+(only the sub-block timeout is lengthened by the pass's `CO_process()` time, `2c77910e50`; `canopen-full`
+`bb441bc4f7`; house nodes via mrk-its/esphome `canopen-house-fix` `c69e3ee896`, dimmer4 since 2026-12-05), confirmed on
 dimmer4 2026-12-04 (below). Seen twice, on dimmer4, during a hub OTA (CiA 302-3,
 [canopen_ota.md](../canopen_ota.md), "In use"). Affects any SDO block download to a hub node, not only OTA.
 
