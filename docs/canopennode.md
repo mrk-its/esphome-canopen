@@ -1635,6 +1635,14 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
   (`hassio.addon_restart`): dimmer4 kept running, can2mqtt re-registered it 8 s later (SDO reads fine), entities and
   light unchanged; the next install (stop, clear, image) succeeded from 0% (93.7 s, 3.2 kB/s), CRC verified, booted,
   entities unchanged. dimmer4 runs that build until its next normal install from zrodlana.
+- **Copilot's second review (2026-12-05, 6 threads, all answered and resolved):** writes from OTA state callbacks
+  refused (`notifying_`, the session complete before each notification; `canopen-full` `afbfe06f19`, cut
+  `dd64b25b76`); the ESP8266 backend's MD5-less image check now under `USE_OTA_WITHOUT_MD5`, emitted by `web_server`
+  OTA and this platform (`6307e5e122` / `ddad2f6afb`, a separate commit: AGENTS.md wants shared code in its own PR,
+  split it off if asked); authentication declined, docs `a3574adee` (Security: trusted bus, ESP32
+  `signed_ota_verification`). Checks: 223 C++ / 110 Python tests, canopen esp8266-ard + esp32-idf, web_server
+  esp8266-ard, clang-tidy clean. Zephyr's MCUboot signs with the public sample key (`root-ec-p256.pem`): no
+  authentication on the fork until it takes your own key (`docs/ota.md`, Security).
 - **Open from `canopen_ota.md` "Before it goes out":** the objects against the CiA 302-3 text.
 
 #### Follow-ups of PR 4 (2026-11-28)
