@@ -1598,6 +1598,42 @@ steps (PR N: delete the files and lines of PRs > N, `--annotate` shows them).
 - **Docs:** esphome/esphome.io#8306 (esphome-docs `canopen-sdo-buffer` on `next`, worktree `~/.cache/esphome-docs-wt/cno3`):
   one block in RAM (7 bytes per frame plus 2) instead of "about 900 bytes", upload blocks capped; linked in #23523.
 
+#### PR 8 as cut (2026-12-04, OTA on the CiA 302-3 program download objects)
+- **Branch:** `canopen-pr8-ota` (mrk-its/esphome, `0ecca5bf04`, one commit "[canopen] Add OTA on the CiA 302-3 program
+  download objects") on `upstream/dev` `0aaec304fb`. Worktree `~/.cache/esphome-wt/pr8`. Cut as `upstream/dev` merged
+  with `canopen-full` (#23523 was already in `dev`, so only the OTA is left; one conflict, the `enable_sdo_block()`
+  docstring: `dev`'s wording kept, more exact than `canopen-full`'s: port it there), squashed. 12 files, +781 / -1.
+- **Differences from `canopen-full`:** no Zephyr parts (`canopen_ota.md` "Upstream", decided 2026-11-02:
+  `SWAP_METHOD_SCHEMA`, `_is_zephyr()`, `_mcuboot()`, the `safe_mode` warning, the `USE_OTA_MCUBOOT` magic check);
+  `node.yaml` keeps its name (no `no_ota.yaml`), `test_sdo_block_only_when_requested` kept instead of
+  `test_ota_only_when_requested`.
+- **Checks:** 66 Python + 214 C++ tests; builds esp32-idf / esp8266-ard / rp2040-ard; clang-tidy esp32-idf-tidy
+  (component + test) and esp8266-arduino-tidy (component; the gtest file doesn't build there) clean; pre-commit clean.
+- **Docs:** esphome-docs `canopen-pr8-ota` (`0ceb13f63` on `next` `76b373696`, worktree `~/.cache/esphome-docs-wt/pr8`,
+  pushed to mrk-its): new page `components/ota/canopen.mdx`, the OTA index entry, a row in the hub page's OD table
+  and its See Also. Lint passes. No developer docs (no API).
+- **Opened 2026-12-05:** esphome/esphome#23831 (`0ecca5bf04`, merges cleanly with `dev`), docs esphome/esphome.io#8369
+  (esphome-docs `canopen-pr8-ota` `b826f0571`: also the `components/index.mdx` entry and a lint fix). The description
+  says it depends on #23830 (the sub-block timer fix), that the objects follow CiA 302-3 as publicly described (not
+  checked against the spec text), and that a client skipping the `0x1F56` check could start a bad image where the
+  backend doesn't validate it.
+- **Hardware (2026-12-04, dimmer4, ESP32-S3 ESP-IDF, the biuro light):** dimmer4's YAML built with ESPHome from the
+  cut's worktree (upstream venv, `PYTHONPATH`; copy in `~/.cache/pr8-build`, the hub built in, `ota: - platform:
+  canopen`, `canopen_entities` from this repo). (1) Installed over CAN by can2mqtt (old firmware's `canopen_entities`
+  OTA receiving): the first attempt aborted at the end with `0x06070012` (DATA_LONG: the server counted more than the
+  indicated 301,648 bytes), flash status `0x00000001`, the node kept running; the second attempt succeeded. The second
+  sighting of `docs/issues/sdo-block-download-duplicate-subblock.md` (a backend erase in the OD write trips the server's
+  700 ms sub-block timer, a stale ack(0) makes the client resend a sub-block the server accepts twice): it hits every
+  ESP32 CAN OTA, so PR 8 needs the fix (option 1 there) first or alongside. Confirmed with a forced 800 ms stall (4/4
+  failed without the fix, 3/3 passed with it); fix PR esphome/esphome#23830 (branch `canopen-fix-block-timer`,
+  `56a9dd6735`, worktree `~/.cache/esphome-wt/fixblk`; unit test `SlowWriteDoesNotEndTheNextBlock`), on `canopen-full`
+  as `ed85f374e8`.
+  (2) Interrupted upload on the cut's own code: a second build's install cut at 30% by restarting the can2mqtt add-on
+  (`hassio.addon_restart`): dimmer4 kept running, can2mqtt re-registered it 8 s later (SDO reads fine), entities and
+  light unchanged; the next install (stop, clear, image) succeeded from 0% (93.7 s, 3.2 kB/s), CRC verified, booted,
+  entities unchanged. dimmer4 runs that build until its next normal install from zrodlana.
+- **Open from `canopen_ota.md` "Before it goes out":** the objects against the CiA 302-3 text.
+
 #### Follow-ups of PR 4 (2026-11-28)
 - esphbot's summary on the docs PR esphome/esphome.io#8285 (approved; 3 readability points, 6 "silent failure" items):
   docs commit `4e1c43c3a` on `canopen-pr4-monitor-nmt` (pushed), answered on the PR (#issuecomment-7238592396). Item 3

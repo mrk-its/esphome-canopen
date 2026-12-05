@@ -1,6 +1,7 @@
 # SDO block download: a sub-block accepted twice (abort `0x06070012` at the block end)
 
-Status: open, cause likely but not reproduced (2026-11-29). Seen once, on dimmer4, during a hub OTA (CiA 302-3,
+Status: fixed in esphome/esphome#23830 (open, 2026-12-05; fix option 1, `canopen-full` `ed85f374e8`), confirmed on
+dimmer4 2026-12-04 (below). Seen twice, on dimmer4, during a hub OTA (CiA 302-3,
 [canopen_ota.md](../canopen_ota.md), "In use"). Affects any SDO block download to a hub node, not only OTA.
 
 ## What happened
@@ -30,6 +31,24 @@ those lines, its retry 2,856, for about 2,860 sub-blocks (320,256 / 112): roughl
 3-4 in the retry. The node was losing frames (or timing out sub-blocks) far more often in the failed run.
 
 No remote logs from dimmer4 in that window (can2mqtt only had `node.dimmer2` and `node.stm32l4-biuro-switch` lines).
+
+**Second time, 2026-12-04 21:47-21:49** (can2mqtt add-on, same dimmer4 firmware `20261129.112712` receiving, so the
+same hub code): installing the PR 8 test build (301,648 bytes, block size 16), the same abort at the block end, flash
+status `0x00000001`; the retry with the same image went through (93.8 s). Both runs logged 2,672 progress lines for
+2,694 sub-blocks (about 22 retransmissions each), so this time the failed run had no more frame loss than its retry:
+fits a single stall, not lossy frames. Two uploads later (the PR 8 build receiving, one of them cut at 30% by an add-on
+restart) went through. 2 failures in the 12 CiA 302-3 uploads to the dimmers so far.
+
+**Confirmed on dimmer4, 2026-12-04 22:27-23:12** (test builds of the PR 8 tree with a patched hub copy in
+`~/.cache/pr8-build/repro2`: `CANopenOTAComponent::backend_write()` sleeps 800 ms on the 1000th write of the first
+download after boot, WARN diagnostics around `CO_process()`): 4 of 4 first attempts without the fix failed (CRC error
+`0x05040004`, received size equal to the indicated one), each with exactly one sub-block timeout right after the stall
+(`slow pass: dt 818 ms` -> `sub-block timeout: timer 0 ms + dt 818 ms`), then a run of short acks (2, 4/5, 8, 11, 14/16
+over several sub-blocks: the client one acknowledgement behind, resending the wrong segments); every retry (no stall)
+passed. With fix option 1 (`last_us_` taken after `CO_process()`, `-DREPRO_FIX`), 3 of 3 first attempts with the same
+stall passed (their node logs are lost to the reboot). The real 64 KiB erases show as 100-112 ms passes; a 150 ms
+sub-block timeout (no forced stall) gave 0 failures in 6 uploads. The end isn't always `0x06070012`: the client being
+one ack behind can also even out the count and break only the CRC.
 
 ## Where the abort comes from
 
