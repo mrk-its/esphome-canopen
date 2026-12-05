@@ -680,14 +680,18 @@ def test_codegen_ota(tmp_path: Path) -> None:
     main_cpp, defines = generate(tmp_path, ENTITIES, {"ota": [{"platform": "canopen_entities"}]})
     ota = re.search(r"new\((\w+)\) canopen_entities::CANopenOTAComponent\(\);", main_cpp).group(1)
     assert f"{ota}->set_canopen(can_hub);" in main_cpp
-    assert f"{ota}->set_reboot(" not in main_cpp
     # block transfer with the default download cap (the hub has no sdo_block_size)
     assert "#define CANOPEN_SDO_BLOCK_SIZE 16" in defines
     # the four records (subs 0 and 1) and two handlers are in the OD, sized at codegen
     assert "#define USE_CANOPEN_OD_HANDLERS" in defines
 
-    main_cpp, _ = generate(tmp_path, ENTITIES, {"ota": [{"platform": "canopen_entities", "reboot": False}]})
-    assert re.search(r"->set_reboot\(false\);", main_cpp)
+
+@needs_esphome
+def test_ota_once_per_hub(tmp_path: Path) -> None:
+    """Each entry adds the same program download objects: one per canopen hub."""
+    ota = [{"platform": "canopen_entities"}, {"platform": "canopen_entities", "id": "second_ota"}]
+    message = "Only one 'ota: - platform: canopen_entities' per canopen component"
+    assert message in config_error(tmp_path, ENTITIES, {"ota": ota})
 
 
 @needs_esphome

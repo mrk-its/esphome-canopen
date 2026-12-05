@@ -13,7 +13,17 @@ import esphome.codegen as cg
 from esphome.components import canopen
 from esphome.components.ota import BASE_OTA_SCHEMA, OTAComponent, ota_to_code
 import esphome.config_validation as cv
-from esphome.const import CONF_DISABLED, CONF_ID
+from esphome.const import (
+    CONF_DISABLED,
+    CONF_ID,
+    PLATFORM_BK72XX,
+    PLATFORM_ESP32,
+    PLATFORM_ESP8266,
+    PLATFORM_HOST,
+    PLATFORM_LN882X,
+    PLATFORM_RP2,
+    PLATFORM_RTL87XX,
+)
 from esphome.core import CORE
 import esphome.final_validate as fv
 from esphome.types import ConfigType
@@ -25,7 +35,17 @@ DEPENDENCIES = ["canopen"]
 
 _LOGGER = logging.getLogger(__name__)
 
-CONF_REBOOT = "reboot"
+# Platforms with an OTA flash backend (ota_backend_factory.h), as for `ota: - platform: esphome`; also Zephyr builds
+# of the esphomeplatformzephyr fork (its MCUboot backend)
+_SUPPORTED_PLATFORMS = [
+    PLATFORM_ESP8266,
+    PLATFORM_ESP32,
+    PLATFORM_RP2,
+    PLATFORM_BK72XX,
+    PLATFORM_LN882X,
+    PLATFORM_RTL87XX,
+    PLATFORM_HOST,
+]
 # the entries ProgramDownload::set_canopen() adds: 0x1F50 / 0x1F51 / 0x1F56 / 0x1F57, each subs 0 and 1, handlers
 # on 0x1F50 and 0x1F51
 _OD_RECORDS = 4
@@ -68,19 +88,34 @@ def _validate_swap_method(config: ConfigType) -> ConfigType:
     return _mcuboot()[0](config)
 
 
+def _validate_platform(config: ConfigType) -> ConfigType:
+    if CORE.target_platform not in _SUPPORTED_PLATFORMS and not _is_zephyr():
+        raise cv.Invalid(
+            f"ota canopen_entities is not supported on {CORE.target_platform} (no OTA backend)"
+        )
+    return config
+
+
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(CANopenOTAComponent),
             cv.GenerateID(canopen.CONF_CANOPEN_ID): cv.use_id(canopen.CANopenComponent),
-            # reboot into the new image when the program is started
-            cv.Optional(CONF_REBOOT, default=True): cv.boolean,
             **SWAP_METHOD_SCHEMA,
         }
     )
     .extend(BASE_OTA_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA),
     _validate_swap_method,
+    _validate_platform,
+)
+
+# each entry adds the same program download objects to its hub's OD
+_validate_one_per_hub = fv.unique_platform_key(
+    domain="ota",
+    platform="canopen_entities",
+    keys=(canopen.CONF_CANOPEN_ID,),
+    message="Only one 'ota: - platform: canopen_entities' per canopen component ({0})",
 )
 
 
@@ -95,7 +130,7 @@ def _final_validate(config: ConfigType) -> ConfigType:
             "ota canopen_entities: 'safe_mode: disabled: true' leaves updated images unconfirmed, "
             "MCUboot rolls them back at the next reset; enable safe_mode"
         )
-    return config
+    return _validate_one_per_hub(config)
 
 
 FINAL_VALIDATE_SCHEMA = _final_validate
@@ -116,8 +151,6 @@ async def to_code(config: ConfigType) -> None:
         handlers=_OD_HANDLERS,
     )
     cg.add(var.set_canopen(hub))
-    if not config[CONF_REBOOT]:
-        cg.add(var.set_reboot(False))
 
     if SWAP_METHOD_SCHEMA and _is_zephyr():
         _mcuboot()[1](config)

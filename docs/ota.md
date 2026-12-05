@@ -6,8 +6,8 @@ Assistant.
 ota:
   - platform: canopen_entities
 ```
-* `canopen_id` (Optional, id): the `canopen` node, defaults to the only one. It needs a `node_id`.
-* `reboot` (Optional, bool, default=true): reboot into the new image when it is started.
+* `canopen_id` (Optional, id): the `canopen` node, defaults to the only one. It needs a `node_id`. One
+  `canopen_entities` OTA entry per `canopen` node.
 * the common OTA automations: `on_begin`, `on_progress`, `on_end`, `on_error`, `on_abort`, `on_state_change`.
   `on_progress` gets no percentage (the node isn't told the image size); Home Assistant's progress comes from
   can2mqtt.
@@ -16,7 +16,10 @@ ota:
 The node takes the image on the standard program download objects of CiA 302-3: `0x1F50` program data, `0x1F51`
 program control, `0x1F56` program identification (a CRC-32 of the received image), `0x1F57` flash status. can2mqtt
 writes stop, clear, the image, checks the flash status and compares the CRC-32 with the file's, then writes start; the
-node reboots into the new image only then. A failed upload leaves an error in `0x1F57`. Needs can2mqtt 0.2.13 or newer.
+node reboots into the new image only then. A failed upload leaves an error in `0x1F57`. An update without a write to
+`0x1F50` / `0x1F51` for 60 seconds is dropped (a host that went away doesn't keep the node busy). Platforms: those with
+an OTA backend (ESP32, ESP8266, RP2040, BK72xx, LN882x, RTL87xx) and Zephyr with MCUboot. Needs can2mqtt 0.2.13 or
+newer.
 
 ## Updating a node
 1. Build the firmware: `esphome compile node.yaml`. The image is
